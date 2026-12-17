@@ -1,0 +1,63 @@
+{
+  "clozeParts": [
+    {
+      "name": "blanks the expression's own words and rejoins to the sentence byte for byte",
+      "sentence": "So we'd already priced in the downturn.",
+      "span": "priced in",
+      "forms": ["price in", "priced in", "pricing in", "prices in"],
+      "blanks": ["priced in"]
+    },
+    {
+      "name": "leaves words the speaker inserted visible between two blanks",
+      "sentence": "You took it off yesterday.",
+      "span": "took it off",
+      "forms": ["take off", "took off", "taking off"],
+      "blanks": ["took", "off"]
+    },
+    {
+      "name": "blanks the whole span when none of its words line up with a form",
+      "sentence": "I'm gonna leave.",
+      "span": "gonna",
+      "forms": ["going to"],
+      "blanks": ["gonna"]
+    },
+    {
+      "name": "folds curly apostrophes when matching a form",
+      "sentence": "Honestly, I’d argue the other way.",
+      "span": "I’d argue",
+      "forms": ["i'd argue"],
+      "blanks": ["I’d argue"]
+    },
+    {
+      "name": "refuses a span that is not in the sentence",
+      "sentence": "Nothing here.",
+      "span": "priced in",
+      "forms": ["priced in"],
+      "blanks": null
+    },
+    {
+      "name": "refuses an empty span",
+      "sentence": "Nothing here.",
+      "span": " ",
+      "forms": ["here"],
+      "blanks": null
+    }
+  ],
+  "pickExercise": [
+    { "source": "own", "repeat": false, "fuseTripped": false, "clozeable": true, "kind": "translate" },
+    { "source": "own", "repeat": true, "fuseTripped": false, "clozeable": true, "kind": "cloze" },
+    { "source": "own", "repeat": true, "fuseTripped": false, "clozeable": false, "kind": "translate" },
+    { "source": "own", "repeat": false, "fuseTripped": true, "clozeable": true, "kind": "cloze" },
+    { "source": "own", "repeat": false, "fuseTripped": true, "clozeable": false, "kind": null },
+    { "source": "library", "repeat": false, "fuseTripped": false, "clozeable": true, "kind": "translate" },
+    { "source": "library", "repeat": false, "fuseTripped": true, "clozeable": true, "kind": "cloze" },
+    { "source": "generated", "repeat": true, "fuseTripped": false, "clozeable": true, "kind": "translate" },
+    { "source": "generated", "repeat": false, "fuseTripped": true, "clozeable": true, "kind": null }
+  ],
+  "isMature": [
+    { "state": 2, "applied": 2, "mature": true },
+    { "state": 2, "applied": 1, "mature": false },
+    { "state": 1, "applied": 5, "mature": false },
+    { "state": 3, "applied": 5, "mature": false }
+  ]
+}

@@ -1,0 +1,1 @@
+../../claude-config/rules/mentor-dialog.md

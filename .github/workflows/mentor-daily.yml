@@ -1,0 +1,59 @@
+name: Mentor daily
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "--apply writes to the database; --dry-run only leaves the plan"
+        type: choice
+        options: ["--apply", "--dry-run"]
+        default: "--apply"
+      source:
+        description: "Who pressed it: alarm is the Vercel cron (/api/cron/mentor-daily)"
+        type: string
+        default: "manual"
+
+run-name: Mentor daily · ${{ inputs.source }}
+
+concurrency:
+  group: mentor-daily
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: npm install --global @anthropic-ai/claude-code
+
+      - name: Run
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          MODE: ${{ inputs.mode || '--apply' }}
+        run: node --env-file-if-exists=.env.local scripts/mentor/daily.mjs "$MODE" --out mentor-daily-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mentor-daily-${{ github.run_id }}
+          path: mentor-daily-out
+          retention-days: 14
+          if-no-files-found: ignore

@@ -1,0 +1,35 @@
+{
+  "tierOf": [
+    { "intervalDays": -1, "tier": "shaky" },
+    { "intervalDays": 0, "tier": "shaky" },
+    { "intervalDays": 0.9, "tier": "shaky" },
+    { "intervalDays": 1, "tier": "sticking" },
+    { "intervalDays": 21, "tier": "sticking" },
+    { "intervalDays": 21.5, "tier": "learned" },
+    { "intervalDays": 90, "tier": "learned" }
+  ],
+  "liveTiers": [
+    {
+      "name": "skips suspended cards and cards no saved expression has",
+      "cards": [
+        { "lemmaKey": "pick up", "senseNo": 1, "intervalDays": 30, "suspended": false },
+        { "lemmaKey": "pick up", "senseNo": 2, "intervalDays": 3, "suspended": true },
+        { "lemmaKey": "gone for good", "senseNo": 0, "intervalDays": 0.2, "suspended": false },
+        { "lemmaKey": "to be fair", "senseNo": 0, "intervalDays": 0, "suspended": false },
+        { "lemmaKey": "honestly", "senseNo": 0, "intervalDays": 5, "suspended": false }
+      ],
+      "units": [
+        { "lemmaKey": "pick up", "senseNo": 1 },
+        { "lemmaKey": "pick up", "senseNo": 2 },
+        { "lemmaKey": "to be fair", "senseNo": 0 },
+        { "lemmaKey": "honestly", "senseNo": 0 },
+        { "lemmaKey": "honestly", "senseNo": 0 }
+      ],
+      "tiers": [
+        { "lemmaKey": "pick up", "senseNo": 1, "tier": "learned" },
+        { "lemmaKey": "to be fair", "senseNo": 0, "tier": "shaky" },
+        { "lemmaKey": "honestly", "senseNo": 0, "tier": "sticking" }
+      ]
+    }
+  ]
+}

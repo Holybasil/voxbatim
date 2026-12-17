@@ -1,0 +1,10 @@
+@import "lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css";
+
+@font-face {
+  font-family: "LXGW WenKai GB Quotes";
+  src: url("lxgw-wenkai-gb-web/lxgwwenkaigb-regular/207.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+201C-201D;
+}

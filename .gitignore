@@ -1,0 +1,70 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+.turbo
+
+# production
+/build
+
+# Pagefind caption index, written by build-caption-index.mjs before every dev and build
+/public/pagefind/
+
+# misc
+.DS_Store
+*.pem
+
+# local toolchain pin (asdf/mise). package.json's packageManager is the one that binds
+.tool-versions
+
+# debug
+npm-debug.log*
+pnpm-debug.log*
+
+# env files; only the empty example is committed
+.env*
+!.env.example
+
+# episode audio — lives in Cloudflare R2, not here. The local file is the working copy that
+# align.mjs / retrim.mjs read and rewrite; `node scripts/pull-audio.mjs --all` fetches it after a
+# clone. The glob also covers the staging files those two scripts write beside it.
+public/podcast-folder/*/*.mp3
+
+# translate.mjs' crash-recovery sidecar. Holds the batches a failed run banked, and is consumed and
+# deleted by the retry that finishes the episode. Never a finished artefact, so never committed —
+# and it is deliberately partial, which is the one thing index.zh.json may never be.
+public/podcast-folder/*/index.*.partial.json
+
+# words.mjs and retime.mjs write through staging files in the episode's own directory, so each
+# rename is on one filesystem. retime.mjs stages both index.csv and index.words.json before renaming
+# either, because their contents are only correct together. They exist for a moment; a crashed run
+# is the only way to see one, and a half-written file is exactly what must never be committed.
+public/podcast-folder/*/*.tmp
+
+public/podcast-folder/*/index.apple.ttml
+public/podcast-folder/*/index.whisper-words.json
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# nightly learning-routine run output
+/routine/
+
+# Claude Code worktrees and personal settings
+/.claude/worktrees/
+/.claude/settings.local.json
+
+# The account LAN sign-in uses, written by a Google sign-in on the Mac's dev server
+/.dev-lan-account.json
+/.dev-lan-account.json.*.tmp

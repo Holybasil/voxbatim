@@ -1,0 +1,4 @@
+{
+  "latestDay": "select id, period, seen_at, body from mentor_notes where user_id = $1 and kind = 'day_summary' and status = 'done' order by period desc limit 1",
+  "latestWeek": "select id, period, seen_at, body from mentor_notes where user_id = $1 and kind = 'mentor_overview' and status = 'done' and body->'week' is not null order by period desc limit 1"
+}

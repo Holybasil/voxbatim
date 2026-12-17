@@ -1,0 +1,112 @@
+{
+  "grade": {
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issues", "comment_zh", "better_zh", "rating"],
+      "properties": {
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["where", "why_zh"],
+            "properties": {
+              "where": {
+                "type": "string"
+              },
+              "why_zh": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "comment_zh": {
+          "type": "string"
+        },
+        "better_zh": {
+          "type": "string"
+        },
+        "rating": {
+          "type": "integer",
+          "enum": [1, 2, 3]
+        }
+      }
+    }
+  },
+  "context": {
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "sentence_en", "span", "translation_zh"],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "sentence_en": {
+                "type": "string"
+              },
+              "span": {
+                "type": "string"
+              },
+              "translation_zh": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "sense": {
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sense_no"],
+      "properties": {
+        "sense_no": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "summary": {
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["overview_zh", "weak"],
+      "properties": {
+        "overview_zh": {
+          "type": "string"
+        },
+        "weak": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["expression", "problem", "note_zh"],
+            "properties": {
+              "expression": {
+                "type": "string"
+              },
+              "problem": {
+                "type": "string",
+                "enum": ["missed", "not_understood", "misread"]
+              },
+              "note_zh": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

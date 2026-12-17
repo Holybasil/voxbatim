@@ -1,0 +1,2390 @@
+{
+ "candidate->candidate": {
+  "token": "candidate",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 1700000,
+   "Duration": 8300000,
+   "DisplayText": "Candidate.",
+   "NBest": [
+    {
+     "Confidence": 0.9840045,
+     "Lexical": "candidate",
+     "Display": "Candidate.",
+     "AccuracyScore": 100,
+     "FluencyScore": 100,
+     "ProsodyScore": 88.1,
+     "CompletenessScore": 100,
+     "PronScore": 95.2,
+     "Words": [
+      {
+       "Word": "candidate",
+       "Offset": 1700000,
+       "Duration": 8300000,
+       "Confidence": 0,
+       "AccuracyScore": 100,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "kaen",
+         "Grapheme": "can",
+         "Offset": 1700000,
+         "Duration": 3300000,
+         "AccuracyScore": 100
+        },
+        {
+         "Syllable": "dih",
+         "Grapheme": "di",
+         "Offset": 5100000,
+         "Duration": 900000,
+         "AccuracyScore": 100
+        },
+        {
+         "Syllable": "deyt",
+         "Grapheme": "date",
+         "Offset": 6100000,
+         "Duration": 3900000,
+         "AccuracyScore": 100
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "k",
+         "Offset": 1700000,
+         "Duration": 1700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "k",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ae",
+         "Offset": 3500000,
+         "Duration": 700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ae",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "n",
+         "Offset": 4300000,
+         "Duration": 700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "n",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 5100000,
+         "Duration": 400000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ih",
+         "Offset": 5600000,
+         "Duration": 400000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ax",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 6100000,
+         "Duration": 900000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ey",
+         "Offset": 7100000,
+         "Duration": 1100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ey",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "t",
+         "Offset": 8300000,
+         "Duration": 1700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "t",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.70880085
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 8000000,
+   "DisplayText": "Candidate.",
+   "NBest": [
+    {
+     "Confidence": 0.75344557,
+     "Lexical": "candidate",
+     "Display": "Candidate."
+    }
+   ]
+  }
+ },
+ "the->the": {
+  "token": "the",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 5300000,
+   "DisplayText": "The.",
+   "NBest": [
+    {
+     "Confidence": 0.9099577,
+     "Lexical": "the",
+     "Display": "The.",
+     "AccuracyScore": 100,
+     "FluencyScore": 100,
+     "ProsodyScore": 43.3,
+     "CompletenessScore": 100,
+     "PronScore": 77.3,
+     "Words": [
+      {
+       "Word": "the",
+       "Offset": 1900000,
+       "Duration": 5300000,
+       "Confidence": 0,
+       "AccuracyScore": 100,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "dhax",
+         "Grapheme": "the",
+         "Offset": 1900000,
+         "Duration": 5300000,
+         "AccuracyScore": 100
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "dh",
+         "Offset": 1900000,
+         "Duration": 1300000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "dh",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ax",
+         "Offset": 3300000,
+         "Duration": 3900000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ax",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.50218755
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 6400000,
+   "DisplayText": "The.",
+   "NBest": [
+    {
+     "Confidence": 0.8077819,
+     "Lexical": "the",
+     "Display": "The."
+    }
+   ]
+  }
+ },
+ "with->with": {
+  "token": "with",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 1700000,
+   "Duration": 6900000,
+   "DisplayText": "With.",
+   "NBest": [
+    {
+     "Confidence": 0.9559434,
+     "Lexical": "with",
+     "Display": "With.",
+     "AccuracyScore": 99,
+     "FluencyScore": 100,
+     "ProsodyScore": 60.9,
+     "CompletenessScore": 100,
+     "PronScore": 84.2,
+     "Words": [
+      {
+       "Word": "with",
+       "Offset": 1700000,
+       "Duration": 6900000,
+       "Confidence": 0,
+       "AccuracyScore": 99,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "wihdh",
+         "Grapheme": "with",
+         "Offset": 1700000,
+         "Duration": 6900000,
+         "AccuracyScore": 99
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "w",
+         "Offset": 1700000,
+         "Duration": 1900000,
+         "AccuracyScore": 97,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "w",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ih",
+         "Offset": 3700000,
+         "Duration": 1500000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ih",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "dh",
+         "Offset": 5300000,
+         "Duration": 3300000,
+         "AccuracyScore": 99,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "dh",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.50218755
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 7600000,
+   "DisplayText": "With.",
+   "NBest": [
+    {
+     "Confidence": 0.93581927,
+     "Lexical": "with",
+     "Display": "With."
+    }
+   ]
+  }
+ },
+ "there->there": {
+  "token": "there",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 2000000,
+   "Duration": 5100000,
+   "DisplayText": "There.",
+   "NBest": [
+    {
+     "Confidence": 0.94685787,
+     "Lexical": "there",
+     "Display": "There.",
+     "AccuracyScore": 100,
+     "FluencyScore": 100,
+     "ProsodyScore": 69.7,
+     "CompletenessScore": 100,
+     "PronScore": 87.9,
+     "Words": [
+      {
+       "Word": "there",
+       "Offset": 2000000,
+       "Duration": 5100000,
+       "Confidence": 0,
+       "AccuracyScore": 100,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "dhehr",
+         "Grapheme": "there",
+         "Offset": 2000000,
+         "Duration": 5100000,
+         "AccuracyScore": 100
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "dh",
+         "Offset": 2000000,
+         "Duration": 1100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "dh",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "eh",
+         "Offset": 3200000,
+         "Duration": 1100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "eh",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "r",
+         "Offset": 4400000,
+         "Duration": 2700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "r",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.50218755
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 8000000,
+   "DisplayText": "There.",
+   "NBest": [
+    {
+     "Confidence": 0.8821106,
+     "Lexical": "there",
+     "Display": "There."
+    }
+   ]
+  }
+ },
+ "they->there": {
+  "token": "there",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 2000000,
+   "Duration": 6500000,
+   "DisplayText": "There.",
+   "NBest": [
+    {
+     "Confidence": 0.93285406,
+     "Lexical": "there",
+     "Display": "There.",
+     "AccuracyScore": 100,
+     "FluencyScore": 100,
+     "ProsodyScore": 67.2,
+     "CompletenessScore": 100,
+     "PronScore": 86.9,
+     "Words": [
+      {
+       "Word": "there",
+       "Offset": 2000000,
+       "Duration": 6500000,
+       "Confidence": 0,
+       "AccuracyScore": 100,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "dhehr",
+         "Grapheme": "there",
+         "Offset": 2000000,
+         "Duration": 6500000,
+         "AccuracyScore": 100
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "dh",
+         "Offset": 2000000,
+         "Duration": 1300000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "dh",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "eh",
+         "Offset": 3400000,
+         "Duration": 1300000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ey",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "r",
+         "Offset": 4800000,
+         "Duration": 3700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ey",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.50218755
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 7600000,
+   "DisplayText": "They.",
+   "NBest": [
+    {
+     "Confidence": 0.8409237,
+     "Lexical": "they",
+     "Display": "They."
+    }
+   ]
+  }
+ },
+ "date->candidate": {
+  "token": "candidate",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 5700000,
+   "DisplayText": "Candidate.",
+   "NBest": [
+    {
+     "Confidence": 0.921109,
+     "Lexical": "candidate",
+     "Display": "Candidate.",
+     "AccuracyScore": 77,
+     "FluencyScore": 100,
+     "ProsodyScore": 63.6,
+     "CompletenessScore": 100,
+     "PronScore": 80.8,
+     "Words": [
+      {
+       "Word": "candidate",
+       "Offset": 1900000,
+       "Duration": 5700000,
+       "Confidence": 0,
+       "AccuracyScore": 77,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "kaen",
+         "Grapheme": "can",
+         "Offset": 1900000,
+         "Duration": 800000,
+         "AccuracyScore": 0
+        },
+        {
+         "Syllable": "dih",
+         "Grapheme": "di",
+         "Offset": 2800000,
+         "Duration": 500000,
+         "AccuracyScore": 0
+        },
+        {
+         "Syllable": "deyt",
+         "Grapheme": "date",
+         "Offset": 3400000,
+         "Duration": 4200000,
+         "AccuracyScore": 93
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "k",
+         "Offset": 1900000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ae",
+         "Offset": 2200000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "n",
+         "Offset": 2500000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 2800000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ih",
+         "Offset": 3100000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 3400000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ey",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ey",
+         "Offset": 3700000,
+         "Duration": 1300000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ey",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "t",
+         "Offset": 5100000,
+         "Duration": 2500000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "t",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.2573777
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 8000000,
+   "DisplayText": "Date.",
+   "NBest": [
+    {
+     "Confidence": 0.919719,
+     "Lexical": "date",
+     "Display": "Date."
+    }
+   ]
+  }
+ },
+ "apple->pineapple": {
+  "token": "pineapple",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 2200000,
+   "Duration": 7800000,
+   "DisplayText": "Pineapple.",
+   "NBest": [
+    {
+     "Confidence": 0.9626554,
+     "Lexical": "pineapple",
+     "Display": "Pineapple.",
+     "AccuracyScore": 87,
+     "FluencyScore": 100,
+     "ProsodyScore": 57.4,
+     "CompletenessScore": 100,
+     "PronScore": 80.4,
+     "Words": [
+      {
+       "Word": "pineapple",
+       "Offset": 2200000,
+       "Duration": 7800000,
+       "Confidence": 0,
+       "AccuracyScore": 87,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "payn",
+         "Grapheme": "pine",
+         "Offset": 2200000,
+         "Duration": 800000,
+         "AccuracyScore": 0
+        },
+        {
+         "Syllable": "aep",
+         "Grapheme": "ap",
+         "Offset": 3100000,
+         "Duration": 2100000,
+         "AccuracyScore": 98
+        },
+        {
+         "Syllable": "axl",
+         "Grapheme": "ple",
+         "Offset": 5300000,
+         "Duration": 4700000,
+         "AccuracyScore": 91
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "p",
+         "Offset": 2200000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ae",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ay",
+         "Offset": 2500000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ae",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "n",
+         "Offset": 2800000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ae",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ae",
+         "Offset": 3100000,
+         "Duration": 900000,
+         "AccuracyScore": 96,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ae",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "p",
+         "Offset": 4100000,
+         "Duration": 1100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "p",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ax",
+         "Offset": 5300000,
+         "Duration": 1100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ax",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "l",
+         "Offset": 6500000,
+         "Duration": 3500000,
+         "AccuracyScore": 88,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "l",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.54127556
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 2700000,
+   "Duration": 8000000,
+   "DisplayText": "Apple.",
+   "NBest": [
+    {
+     "Confidence": 0.5273653,
+     "Lexical": "apple",
+     "Display": "Apple."
+    }
+   ]
+  }
+ },
+ "cat->candidate": {
+  "token": "candidate",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 1600000,
+   "Duration": 5100000,
+   "DisplayText": "Candidate.",
+   "NBest": [
+    {
+     "Confidence": 0.8573582,
+     "Lexical": "candidate",
+     "Display": "Candidate.",
+     "AccuracyScore": 58,
+     "FluencyScore": 0,
+     "ProsodyScore": 33.6,
+     "CompletenessScore": 0,
+     "PronScore": 18.3,
+     "Words": [
+      {
+       "Word": "candidate",
+       "Offset": 1600000,
+       "Duration": 5100000,
+       "Confidence": 0,
+       "AccuracyScore": 58,
+       "ErrorType": "Mispronunciation",
+       "Syllables": [
+        {
+         "Syllable": "kaen",
+         "Grapheme": "can",
+         "Offset": 1600000,
+         "Duration": 3500000,
+         "AccuracyScore": 67
+        },
+        {
+         "Syllable": "dih",
+         "Grapheme": "di",
+         "Offset": 5200000,
+         "Duration": 500000,
+         "AccuracyScore": 0
+        },
+        {
+         "Syllable": "deyt",
+         "Grapheme": "date",
+         "Offset": 5800000,
+         "Duration": 900000,
+         "AccuracyScore": 8
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "k",
+         "Offset": 1600000,
+         "Duration": 1900000,
+         "AccuracyScore": 98,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "k",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ae",
+         "Offset": 3600000,
+         "Duration": 1200000,
+         "AccuracyScore": 36,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ae",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "n",
+         "Offset": 4900000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ae",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 5200000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "t",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ih",
+         "Offset": 5500000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "t",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 5800000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "t",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ey",
+         "Offset": 6100000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "t",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "t",
+         "Offset": 6400000,
+         "Duration": 300000,
+         "AccuracyScore": 20,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "t",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.50218755
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 5600000,
+   "DisplayText": "Cat.",
+   "NBest": [
+    {
+     "Confidence": 0.7654535,
+     "Lexical": "cat",
+     "Display": "Cat."
+    }
+   ]
+  }
+ },
+ "canada->candidate": {
+  "token": "candidate",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 1600000,
+   "Duration": 8600000,
+   "DisplayText": "Candidate.",
+   "NBest": [
+    {
+     "Confidence": 0.9022765,
+     "Lexical": "candidate",
+     "Display": "Candidate.",
+     "AccuracyScore": 51,
+     "FluencyScore": 0,
+     "ProsodyScore": 70.3,
+     "CompletenessScore": 0,
+     "PronScore": 24.3,
+     "Words": [
+      {
+       "Word": "candidate",
+       "Offset": 1600000,
+       "Duration": 8600000,
+       "Confidence": 0,
+       "AccuracyScore": 51,
+       "ErrorType": "Mispronunciation",
+       "Syllables": [
+        {
+         "Syllable": "kaen",
+         "Grapheme": "can",
+         "Offset": 1600000,
+         "Duration": 3400000,
+         "AccuracyScore": 89
+        },
+        {
+         "Syllable": "dih",
+         "Grapheme": "di",
+         "Offset": 5100000,
+         "Duration": 800000,
+         "AccuracyScore": 0
+        },
+        {
+         "Syllable": "deyt",
+         "Grapheme": "date",
+         "Offset": 6000000,
+         "Duration": 4200000,
+         "AccuracyScore": 11
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "k",
+         "Offset": 1600000,
+         "Duration": 1900000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "k",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ae",
+         "Offset": 3600000,
+         "Duration": 1000000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ae",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "n",
+         "Offset": 4700000,
+         "Duration": 300000,
+         "AccuracyScore": 5,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "n",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 5100000,
+         "Duration": 300000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "n",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ih",
+         "Offset": 5500000,
+         "Duration": 400000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ax",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 6000000,
+         "Duration": 1100000,
+         "AccuracyScore": 31,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ey",
+         "Offset": 7200000,
+         "Duration": 1900000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ax",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "t",
+         "Offset": 9200000,
+         "Duration": 1000000,
+         "AccuracyScore": 10,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ax",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [
+           "Monotone"
+          ],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.35246447
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 8400000,
+   "DisplayText": "Canada.",
+   "NBest": [
+    {
+     "Confidence": 0.85533726,
+     "Lexical": "canada",
+     "Display": "Canada."
+    }
+   ]
+  }
+ },
+ "ipa_k_nde_t->candidate": {
+  "token": "candidate",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 1600000,
+   "Duration": 7700000,
+   "DisplayText": "Candidate.",
+   "NBest": [
+    {
+     "Confidence": 0.97596496,
+     "Lexical": "candidate",
+     "Display": "Candidate.",
+     "AccuracyScore": 92,
+     "FluencyScore": 100,
+     "ProsodyScore": 85.1,
+     "CompletenessScore": 100,
+     "PronScore": 92.4,
+     "Words": [
+      {
+       "Word": "candidate",
+       "Offset": 1600000,
+       "Duration": 7700000,
+       "Confidence": 0,
+       "AccuracyScore": 92,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "kaen",
+         "Grapheme": "can",
+         "Offset": 1600000,
+         "Duration": 3500000,
+         "AccuracyScore": 100
+        },
+        {
+         "Syllable": "dih",
+         "Grapheme": "di",
+         "Offset": 5200000,
+         "Duration": 600000,
+         "AccuracyScore": 41
+        },
+        {
+         "Syllable": "deyt",
+         "Grapheme": "date",
+         "Offset": 5900000,
+         "Duration": 3400000,
+         "AccuracyScore": 90
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "k",
+         "Offset": 1600000,
+         "Duration": 1700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "k",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ae",
+         "Offset": 3400000,
+         "Duration": 700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ae",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "n",
+         "Offset": 4200000,
+         "Duration": 900000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "n",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 5200000,
+         "Duration": 300000,
+         "AccuracyScore": 71,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ih",
+         "Offset": 5600000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 5900000,
+         "Duration": 200000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ey",
+         "Offset": 6200000,
+         "Duration": 1100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ey",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "t",
+         "Offset": 7400000,
+         "Duration": 1900000,
+         "AccuracyScore": 98,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "t",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [
+           "Monotone"
+          ],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.338212
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 1900000,
+   "Duration": 7600000,
+   "DisplayText": "Candidate.",
+   "NBest": [
+    {
+     "Confidence": 0.7501232,
+     "Lexical": "candidate",
+     "Display": "Candidate."
+    }
+   ]
+  }
+ },
+ "to->to": {
+  "token": "to",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 500000,
+   "Duration": 3500000,
+   "DisplayText": "To.",
+   "NBest": [
+    {
+     "Confidence": 0.9108918,
+     "Lexical": "to",
+     "Display": "To.",
+     "AccuracyScore": 100,
+     "FluencyScore": 100,
+     "ProsodyScore": 52.1,
+     "CompletenessScore": 100,
+     "PronScore": 80.8,
+     "Words": [
+      {
+       "Word": "to",
+       "Offset": 500000,
+       "Duration": 3500000,
+       "Confidence": 0,
+       "AccuracyScore": 100,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "tuw",
+         "Grapheme": "to",
+         "Offset": 500000,
+         "Duration": 3500000,
+         "AccuracyScore": 100
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "t",
+         "Offset": 500000,
+         "Duration": 1500000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "t",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "uw",
+         "Offset": 2100000,
+         "Duration": 1900000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "uw",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.50218755
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 700000,
+   "Duration": 4500000,
+   "DisplayText": "2.",
+   "NBest": [
+    {
+     "Confidence": 0.553827,
+     "Lexical": "two",
+     "Display": "2."
+    }
+   ]
+  }
+ },
+ "for->for": {
+  "token": "for",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 700000,
+   "Duration": 4600000,
+   "DisplayText": "For.",
+   "NBest": [
+    {
+     "Confidence": 0.94268566,
+     "Lexical": "for",
+     "Display": "For.",
+     "AccuracyScore": 100,
+     "FluencyScore": 100,
+     "ProsodyScore": 68,
+     "CompletenessScore": 100,
+     "PronScore": 87.2,
+     "Words": [
+      {
+       "Word": "for",
+       "Offset": 700000,
+       "Duration": 4600000,
+       "Confidence": 0,
+       "AccuracyScore": 100,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "faor",
+         "Grapheme": "for",
+         "Offset": 700000,
+         "Duration": 4600000,
+         "AccuracyScore": 100
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "f",
+         "Offset": 700000,
+         "Duration": 1400000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "f",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "ao",
+         "Offset": 2200000,
+         "Duration": 900000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ao",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "r",
+         "Offset": 3200000,
+         "Duration": 2100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "r",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.50218755
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 700000,
+   "Duration": 6400000,
+   "DisplayText": "4.",
+   "NBest": [
+    {
+     "Confidence": 0.91030824,
+     "Lexical": "four",
+     "Display": "4."
+    }
+   ]
+  }
+ },
+ "I->I": {
+  "token": "I",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 800000,
+   "Duration": 3700000,
+   "DisplayText": "I.",
+   "NBest": [
+    {
+     "Confidence": 0.82375,
+     "Lexical": "i",
+     "Display": "I.",
+     "AccuracyScore": 100,
+     "FluencyScore": 100,
+     "ProsodyScore": 34,
+     "CompletenessScore": 100,
+     "PronScore": 73.6,
+     "Words": [
+      {
+       "Word": "i",
+       "Offset": 800000,
+       "Duration": 3700000,
+       "Confidence": 0,
+       "AccuracyScore": 100,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "ay",
+         "Grapheme": "i",
+         "Offset": 800000,
+         "Duration": 3700000,
+         "AccuracyScore": 100
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "ay",
+         "Offset": 800000,
+         "Duration": 3700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ay",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.50218755
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 0,
+   "Duration": 6400000,
+   "DisplayText": "",
+   "NBest": [
+    {
+     "Confidence": 0,
+     "Lexical": "",
+     "Display": ""
+    }
+   ]
+  }
+ },
+ "Claude->Claude": {
+  "token": "Claude",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 800000,
+   "Duration": 4400000,
+   "DisplayText": "Claude.",
+   "NBest": [
+    {
+     "Confidence": 0.9460099,
+     "Lexical": "claude",
+     "Display": "Claude.",
+     "AccuracyScore": 86,
+     "FluencyScore": 100,
+     "ProsodyScore": 69.7,
+     "CompletenessScore": 100,
+     "PronScore": 85.1,
+     "Words": [
+      {
+       "Word": "claude",
+       "Offset": 800000,
+       "Duration": 4400000,
+       "Confidence": 0,
+       "AccuracyScore": 86,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "klaad",
+         "Grapheme": "claude",
+         "Offset": 800000,
+         "Duration": 4400000,
+         "AccuracyScore": 81
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "k",
+         "Offset": 800000,
+         "Duration": 1000000,
+         "AccuracyScore": 87,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "k",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "l",
+         "Offset": 1900000,
+         "Duration": 700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "l",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "aa",
+         "Offset": 2700000,
+         "Duration": 1100000,
+         "AccuracyScore": 86,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "aa",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "d",
+         "Offset": 3900000,
+         "Duration": 1300000,
+         "AccuracyScore": 62,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "t",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.50218755
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 700000,
+   "Duration": 5600000,
+   "DisplayText": "Plot.",
+   "NBest": [
+    {
+     "Confidence": 0.33878744,
+     "Lexical": "plot",
+     "Display": "Plot."
+    }
+   ]
+  }
+ },
+ "Lenny->Lenny": {
+  "token": "Lenny",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 700000,
+   "Duration": 3900000,
+   "DisplayText": "Lenny.",
+   "NBest": [
+    {
+     "Confidence": 0.9634946,
+     "Lexical": "lenny",
+     "Display": "Lenny.",
+     "AccuracyScore": 98,
+     "FluencyScore": 100,
+     "ProsodyScore": 79.5,
+     "CompletenessScore": 100,
+     "PronScore": 91.4,
+     "Words": [
+      {
+       "Word": "lenny",
+       "Offset": 700000,
+       "Duration": 3900000,
+       "Confidence": 0,
+       "AccuracyScore": 98,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "leh",
+         "Grapheme": "len",
+         "Offset": 700000,
+         "Duration": 1800000,
+         "AccuracyScore": 93
+        },
+        {
+         "Syllable": "niy",
+         "Grapheme": "ny",
+         "Offset": 2600000,
+         "Duration": 2000000,
+         "AccuracyScore": 100
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "l",
+         "Offset": 700000,
+         "Duration": 1300000,
+         "AccuracyScore": 91,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "m",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "eh",
+         "Offset": 2100000,
+         "Duration": 400000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "eh",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "n",
+         "Offset": 2600000,
+         "Duration": 400000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "n",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "iy",
+         "Offset": 3100000,
+         "Duration": 1500000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "iy",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.8424477
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 0,
+   "Duration": 6400000,
+   "DisplayText": "",
+   "NBest": [
+    {
+     "Confidence": 0,
+     "Lexical": "",
+     "Display": ""
+    }
+   ]
+  }
+ },
+ "their->their": {
+  "token": "their",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 700000,
+   "Duration": 4100000,
+   "DisplayText": "Their.",
+   "NBest": [
+    {
+     "Confidence": 0.95911944,
+     "Lexical": "their",
+     "Display": "Their.",
+     "AccuracyScore": 100,
+     "FluencyScore": 100,
+     "ProsodyScore": 69.9,
+     "CompletenessScore": 100,
+     "PronScore": 88,
+     "Words": [
+      {
+       "Word": "their",
+       "Offset": 700000,
+       "Duration": 4100000,
+       "Confidence": 0,
+       "AccuracyScore": 100,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "dhehr",
+         "Grapheme": "their",
+         "Offset": 700000,
+         "Duration": 4100000,
+         "AccuracyScore": 100
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "dh",
+         "Offset": 700000,
+         "Duration": 1100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "dh",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "eh",
+         "Offset": 1900000,
+         "Duration": 700000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "eh",
+           "Score": 100
+          }
+         ]
+        },
+        {
+         "Phoneme": "r",
+         "Offset": 2700000,
+         "Duration": 2100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "r",
+           "Score": 100
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.50218755
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 700000,
+   "Duration": 6000000,
+   "DisplayText": "There.",
+   "NBest": [
+    {
+     "Confidence": 0.855839,
+     "Lexical": "there",
+     "Display": "There."
+    }
+   ]
+  }
+ },
+ "sentence->design": {
+  "token": "design",
+  "scripted": {
+   "RecognitionStatus": "Success",
+   "Offset": 4800000,
+   "Duration": 4900000,
+   "DisplayText": "Design.",
+   "SNR": 36.143402,
+   "NBest": [
+    {
+     "Confidence": 0.030261507,
+     "Lexical": "design",
+     "ITN": "design",
+     "MaskedITN": "design",
+     "Display": "Design.",
+     "AccuracyScore": 72,
+     "FluencyScore": 100,
+     "ProsodyScore": 85.1,
+     "CompletenessScore": 100,
+     "PronScore": 85.8,
+     "Words": [
+      {
+       "Word": "design",
+       "Offset": 4800000,
+       "Duration": 4900000,
+       "Confidence": 0,
+       "AccuracyScore": 72,
+       "ErrorType": "None",
+       "Syllables": [
+        {
+         "Syllable": "dax",
+         "Grapheme": "de",
+         "Offset": 4800000,
+         "Duration": 1300000,
+         "AccuracyScore": 43
+        },
+        {
+         "Syllable": "zayn",
+         "Grapheme": "sign",
+         "Offset": 6200000,
+         "Duration": 3500000,
+         "AccuracyScore": 70
+        }
+       ],
+       "Phonemes": [
+        {
+         "Phoneme": "d",
+         "Offset": 4800000,
+         "Duration": 700000,
+         "AccuracyScore": 0,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "d",
+           "Score": 100
+          },
+          {
+           "Phoneme": "iy",
+           "Score": 100
+          },
+          {
+           "Phoneme": "uw",
+           "Score": 3
+          },
+          {
+           "Phoneme": "t",
+           "Score": 0
+          },
+          {
+           "Phoneme": "y",
+           "Score": 0
+          }
+         ]
+        },
+        {
+         "Phoneme": "ax",
+         "Offset": 5600000,
+         "Duration": 500000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ax",
+           "Score": 100
+          },
+          {
+           "Phoneme": "d",
+           "Score": 98
+          },
+          {
+           "Phoneme": "ih",
+           "Score": 37
+          },
+          {
+           "Phoneme": "t",
+           "Score": 1
+          },
+          {
+           "Phoneme": "eh",
+           "Score": 1
+          }
+         ]
+        },
+        {
+         "Phoneme": "z",
+         "Offset": 6200000,
+         "Duration": 1100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "z",
+           "Score": 100
+          },
+          {
+           "Phoneme": "ax",
+           "Score": 18
+          },
+          {
+           "Phoneme": "ay",
+           "Score": 16
+          },
+          {
+           "Phoneme": "s",
+           "Score": 2
+          },
+          {
+           "Phoneme": "ih",
+           "Score": 1
+          }
+         ]
+        },
+        {
+         "Phoneme": "ay",
+         "Offset": 7400000,
+         "Duration": 1100000,
+         "AccuracyScore": 100,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "ay",
+           "Score": 100
+          },
+          {
+           "Phoneme": "n",
+           "Score": 76
+          },
+          {
+           "Phoneme": "z",
+           "Score": 2
+          },
+          {
+           "Phoneme": "ax",
+           "Score": 0
+          },
+          {
+           "Phoneme": "ih",
+           "Score": 0
+          }
+         ]
+        },
+        {
+         "Phoneme": "n",
+         "Offset": 8600000,
+         "Duration": 1100000,
+         "AccuracyScore": 9,
+         "NBestPhonemes": [
+          {
+           "Phoneme": "n",
+           "Score": 100
+          },
+          {
+           "Phoneme": "s",
+           "Score": 89
+          },
+          {
+           "Phoneme": "d",
+           "Score": 9
+          },
+          {
+           "Phoneme": "z",
+           "Score": 1
+          },
+          {
+           "Phoneme": "ax",
+           "Score": 1
+          }
+         ]
+        }
+       ],
+       "Feedback": {
+        "Prosody": {
+         "Break": {
+          "ErrorTypes": [
+           "None"
+          ],
+          "BreakLength": 0
+         },
+         "Intonation": {
+          "ErrorTypes": [],
+          "Monotone": {
+           "Confidence": 0,
+           "WordPitchSlopeConfidence": 0,
+           "SyllablePitchDeltaConfidence": 0.9068852
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "plain": {
+   "RecognitionStatus": "Success",
+   "Offset": 1100000,
+   "Duration": 36800000,
+   "DisplayText": "Could she design some symbols and typefaces for a computer project?",
+   "NBest": [
+    {
+     "Confidence": 0.7982705,
+     "Lexical": "could she design some symbols and typefaces for a computer project",
+     "ITN": "could she design some symbols and typefaces for a computer project",
+     "MaskedITN": "could she design some symbols and typefaces for a computer project",
+     "Display": "Could she design some symbols and typefaces for a computer project?"
+    }
+   ]
+  }
+ }
+}

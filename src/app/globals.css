@@ -1,0 +1,351 @@
+@import "tailwindcss";
+@import "../assets/css/custom.css" layer(base);
+
+@theme {
+  --container-page: 1200px;
+  --container-reading: 800px;
+  --color-fg: #fafafa;
+  --color-fg-soft: #e7e5e4;
+  --color-fg-muted: #a8a29e;
+  --color-fg-faint: #78716c;
+  --color-on-fg: #09090b;
+
+  --color-page: #2d2d2d;
+  --color-panel: #1c1c1c;
+  --color-raised: #27272a;
+  --color-scrim: #000;
+
+  --color-danger: #eba9b2;
+  --color-danger-fill: #ef4444;
+  --color-success: #9ed5c8;
+  --color-learned: #9e93e8;
+  --color-fresh: #e9a28a;
+  --color-caution: #efd8a6;
+  --color-highlight: #afc8e4;
+  --color-on-highlight: #1c1917;
+  --color-focus: #d4d4d8;
+  --color-accent: #afc8e4;
+  --background-image-page-gradient: linear-gradient(180deg, var(--color-page), #3c3c3c 98.07%);
+
+  --text-label: 0.75rem;
+  --text-label--line-height: 1rem;
+  --text-meta: 0.875rem;
+  --text-meta--line-height: 1.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.75rem;
+  --text-sentence: 1.25rem;
+  --text-sentence--line-height: 1.75rem;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.75rem;
+  --text-caption: 1.5rem;
+  --text-caption--line-height: 2.625rem;
+  --text-title: 1.75rem;
+  --text-title--line-height: 2.25rem;
+
+  --breakpoint-tablet: 46.5rem;
+  --breakpoint-wide: 68.75rem;
+
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: linear(
+    0,
+    0.0788,
+    0.2361,
+    0.403,
+    0.5509,
+    0.6711,
+    0.7638,
+    0.8329,
+    0.8832,
+    0.9191,
+    0.9445,
+    0.9621,
+    0.9743,
+    0.9827,
+    0.9884,
+    0.9922,
+    0.9948,
+    0.9965,
+    0.9977,
+    0.9985,
+    1
+  );
+  --ease-spring-lift: linear(
+    0,
+    0.0229,
+    0.0839,
+    0.1717,
+    0.2765,
+    0.3901,
+    0.5054,
+    0.617,
+    0.7208,
+    0.8139,
+    0.8946,
+    0.9621,
+    1.0164,
+    1.0579,
+    1.0877,
+    1.107,
+    1.1174,
+    1.1203,
+    1.1172,
+    1.1097,
+    1.099,
+    1.0863,
+    1.0726,
+    1.0587,
+    1.0453,
+    1
+  );
+
+  --radius-*: initial;
+  --radius-mark: 2px;
+  --radius-cover: 4px;
+  --radius-row: 6px;
+  --radius-card: 8px;
+  --radius-panel: 12px;
+
+  --shadow-ring-on: 0 0 0 3px color-mix(in oklab, var(--color-fg) 70%, transparent);
+
+  --animate-diff-in: diff-in 200ms ease-out;
+  --animate-ring-breathe: ring-breathe 2000ms ease-in-out 120ms;
+  --animate-thinking-dot: thinking-dot 1.2s ease-in-out infinite;
+  --animate-ripple: ripple 2.4s ease-out infinite;
+
+  @keyframes diff-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ring-breathe {
+    0%,
+    50%,
+    100% {
+      box-shadow: 0 0 0 0px color-mix(in oklab, var(--color-fg) 0%, transparent);
+    }
+    25%,
+    75% {
+      box-shadow: var(--shadow-ring-on);
+    }
+  }
+
+  @keyframes ripple {
+    from {
+      opacity: 0.6;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(3.2);
+    }
+  }
+
+  @keyframes thinking-dot {
+    0%,
+    80%,
+    100% {
+      opacity: 0.3;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+}
+
+@theme inline {
+  --font-sans:
+    var(--font-afacad), "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", "LXGW WenKai GB",
+    ui-sans-serif, system-ui, sans-serif;
+  --font-num: var(--font-open-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme {
+  --z-index-panel: 1;
+  --z-index-sheet: 2;
+  --z-index-modal: 3;
+  --z-index-modal-nested: 4;
+  --z-index-top-band: 5;
+  --z-index-popup: 6;
+  --z-index-toast: 7;
+
+  --z-index-under: -1;
+  --z-index-raised: 1;
+  --z-index-edge: 2;
+  --z-index-bar: 3;
+  --z-index-float: 4;
+  --z-index-cover: 5;
+}
+
+@media (width < 48rem) {
+  :root {
+    --text-lead: 1rem;
+    --text-lead--line-height: 1.5rem;
+    --text-sentence: 1.125rem;
+    --text-sentence--line-height: 1.75rem;
+    --text-caption: 1.125rem;
+    --text-caption--line-height: 1.75rem;
+    --text-title: 1.5rem;
+    --text-title--line-height: 2rem;
+  }
+}
+
+@custom-variant mentor-open (html[data-mentor="open"] &);
+
+@custom-variant mentor-anim (html[data-mentor-anim] &);
+
+@custom-variant mentor-wide (html[data-mentor-wide] &);
+
+@custom-variant show-filtered (html[data-show] &);
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-raised);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  html {
+    overscroll-behavior: none;
+    --mentor-w: 26.25rem;
+    --note-words-lines: 4.5rem;
+  }
+
+  html[data-mentor-wide] {
+    --mentor-w: 40rem;
+  }
+
+  body {
+    @apply bg-page text-fg;
+  }
+
+  [lang|="zh"] {
+    font-family: "LXGW WenKai GB Quotes", --theme(--font-sans);
+  }
+
+  [lang|="zh"] [lang]:not([lang|="zh"]) {
+    font-family: --theme(--font-sans);
+  }
+
+  ::-webkit-scrollbar {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background-color: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-color: color-mix(in oklab, var(--color-fg) 20%, transparent);
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--color-fg) 35%, transparent);
+  }
+}
+
+@utility cover-fade {
+  mask-image: linear-gradient(
+    to top,
+    transparent 10%,
+    color-mix(in oklab, var(--color-scrim) 4%, transparent) 15%,
+    color-mix(in oklab, var(--color-scrim) 15%, transparent) 20%,
+    color-mix(in oklab, var(--color-scrim) 33%, transparent) 25%,
+    color-mix(in oklab, var(--color-scrim) 55%, transparent) 30%,
+    color-mix(in oklab, var(--color-scrim) 76%, transparent) 35%,
+    color-mix(in oklab, var(--color-scrim) 91%, transparent) 40%,
+    color-mix(in oklab, var(--color-scrim) 98%, transparent) 45%,
+    var(--color-scrim) 50%
+  );
+}
+
+@utility glass {
+  background-color: color-mix(in oklab, var(--color-fg) 6%, transparent);
+  box-shadow:
+    inset 0 0 0 0.5px color-mix(in oklab, var(--color-fg) 7%, transparent),
+    inset 0px 0.5px 1px color-mix(in oklab, var(--color-fg) 22%, transparent),
+    inset 0 -2px 4px -2px color-mix(in oklab, var(--color-scrim) 30%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+}
+
+@utility site-frame {
+  --chrome-top: 0px;
+  --chrome-bottom: calc(3.5rem + max(1rem, env(safe-area-inset-bottom)));
+  --content-gap: 2rem;
+
+  @media (width < 46.5rem) {
+    &:has([data-chrome-row2]) {
+      --chrome-top: 3.5rem;
+      --content-gap: 1.125rem;
+    }
+
+    &:has([data-chrome-row2="tabs"]),
+    &:has([data-chrome-row2="filter"]) {
+      --chrome-top: 6.25rem;
+    }
+  }
+
+  @media (width >= 46.5rem) {
+    --chrome-top: 3.5rem;
+    --chrome-bottom: 0px;
+
+    &:has([data-chrome-row2="all"]),
+    &:has([data-chrome-row2="filter"]),
+    &:has([data-chrome-row2="tabs"]) {
+      --chrome-top: 6.25rem;
+      --content-gap: 1.125rem;
+    }
+
+    &:has([data-chrome-row2="text"]) {
+      --chrome-top: 4.75rem;
+      --content-gap: 1.5rem;
+    }
+  }
+}
+
+@utility chrome-scroller {
+  scrollbar-gutter: stable;
+
+  &::-webkit-scrollbar-track {
+    margin-top: var(--chrome-top);
+    margin-bottom: var(--chrome-bottom);
+  }
+
+  [data-chrome-hidden] &::-webkit-scrollbar-track {
+    margin-top: 0;
+  }
+
+  @media (pointer: coarse) {
+    html[data-mentor-anim] & {
+      @apply no-scrollbar;
+    }
+  }
+}
+
+@utility chrome-gutter {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

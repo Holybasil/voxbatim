@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(node scripts/add-episode.mjs *)",
+      "Bash(node scripts/hear.mjs *)",
+      "Bash(node scripts/dropped-words.mjs *)",
+      "Bash(node scripts/words.mjs *)",
+      "Bash(node scripts/apple-words.mjs *)",
+      "Bash(node scripts/apple-transcript.mjs *)",
+      "Bash(node scripts/caption-check.mjs *)",
+      "Bash(node scripts/retime.mjs *)",
+      "Bash(node scripts/translate.mjs *)",
+      "Bash(node scripts/pull-audio.mjs *)",
+      "Bash(node scripts/routine/hold-night.mjs *)",
+      "Bash(node --env-file=.env.local scripts/retext.mjs *)",
+      "Bash(node --env-file=.env.local scripts/resplit.mjs *)",
+      "Bash(node --env-file=.env.local scripts/check-units.mjs *)",
+      "Bash(node --env-file-if-exists=.env.local scripts/retext.mjs *)",
+      "Bash(node --env-file-if-exists=.env.local scripts/resplit.mjs *)",
+      "Bash(node --env-file-if-exists=.env.local scripts/check-units.mjs *)",
+      "Bash(node --env-file-if-exists=.env.local scripts/wait-live.mjs *)",
+      "Bash(grep *)",
+      "Bash(xxd)",
+      "Bash(pnpm test)",
+      "Bash(pnpm test:scripts)",
+      "Edit(/public/podcast-folder/**)",
+      "Edit(/routine/runs/**)"
+    ]
+  }
+}

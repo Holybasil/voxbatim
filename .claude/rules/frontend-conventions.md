@@ -1,0 +1,1 @@
+../../claude-config/rules/frontend-conventions.md

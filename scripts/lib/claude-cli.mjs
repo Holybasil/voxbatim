@@ -1,0 +1,177 @@
+/**
+ * Running a one-shot `claude -p` and handing back its answer text.
+ *
+ * Why the CLI and not the API SDK: these calls are offline, one-off, and iterated on — the prompt
+ * gets rewritten and the whole episode re-translated several times before it is good. Billing that
+ * to an already-paid subscription instead of a per-token invoice is what makes that iteration
+ * comfortable.
+ *
+ * - **`--tools ""` and `--safe-mode` keep the fixed cost at ~2.7K tokens a call instead of ~35K.**
+ *   `--tools ""` drops the tool definitions (~20K); `--allowed-tools ""` and `--disallowed-tools`
+ *   only filter permissions and still send them. `--safe-mode` drops CLAUDE.md, plugins, their
+ *   SessionStart hooks and MCP servers (~7.5K), which otherwise sit after the cache breakpoint and
+ *   are written to the cache on every call and never read.
+ * - **`--bare` is not the answer.** Its auth becomes strictly ANTHROPIC_API_KEY and OAuth is never
+ *   read, which means paying per token. `--safe-mode` keeps the login.
+ * - Run from a scratch directory; Node does the file I/O and the `claude` process has no reason to
+ *   sit in the repo.
+ */
+import { spawn } from "node:child_process"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+const DEFAULT_TIMEOUT_MS = 5 * 60_000
+
+let scratchDir
+function getScratchDir() {
+  if (!scratchDir) {
+    scratchDir = mkdtempSync(join(tmpdir(), "claude-cli-"))
+    process.on("exit", () => rmSync(scratchDir, { recursive: true, force: true }))
+  }
+  return scratchDir
+}
+
+/**
+ * The model that actually answered, read out of the envelope rather than assumed from `--model`.
+ *
+ * `--model` takes an alias — "opus" — which the CLI resolves on its own, so the *request* is not an
+ * observation of the *answer*. There is no top-level `model` field: the resolved id is a **key** of
+ * `modelUsage`, and each entry repeats it as `canonicalModel`.
+ *
+ * A map rather than a string, because one turn can be billed to more than one model; taking the
+ * first key would quietly record half the truth, so every distinct name is kept. Null when the
+ * envelope carries none — recording nothing is honest, and recording a guess is the thing this
+ * exists to stop.
+ *
+ * @returns {string | null}
+ */
+export const resolvedModel = envelope => {
+  const used = envelope?.modelUsage
+  if (!used || typeof used !== "object") return null
+  const names = [...new Set(Object.entries(used).map(([id, u]) => u?.canonicalModel ?? id))].sort()
+  return names.length ? names.join("+") : null
+}
+
+export const NO_TOKENS = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }
+
+export const tokensUsed = envelope => {
+  const used = envelope?.modelUsage
+  if (!used || typeof used !== "object") return { ...NO_TOKENS }
+  const totals = { ...NO_TOKENS }
+  for (const u of Object.values(used)) {
+    totals.input += u?.inputTokens ?? 0
+    totals.cacheWrite += u?.cacheCreationInputTokens ?? 0
+    totals.cacheRead += u?.cacheReadInputTokens ?? 0
+    totals.output += u?.outputTokens ?? 0
+  }
+  return totals
+}
+
+export const addTokens = (a, b) => ({
+  input: a.input + b.input,
+  cacheWrite: a.cacheWrite + b.cacheWrite,
+  cacheRead: a.cacheRead + b.cacheRead,
+  output: a.output + b.output,
+})
+
+const compact = n => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n))
+
+export const formatTokens = t =>
+  `${compact(t.input + t.cacheWrite + t.cacheRead)} tokens in (${compact(t.cacheRead)} cached) · ${compact(t.output)} out`
+
+export const childEnv = env => {
+  if (env.ANTHROPIC_API_KEY)
+    throw new Error("ANTHROPIC_API_KEY is set; claude -p would bill the key instead of the subscription. Unset it.")
+  return { ...env, CLAUDE_CODE_PROMPT_CACHE_TTL: "5m" }
+}
+
+export const exitDetail = (stdout, stderr) => {
+  const err = stderr.trim()
+  if (err) return err.slice(0, 400)
+  let result
+  try {
+    result = JSON.parse(stdout)?.result
+  } catch {}
+  return (typeof result === "string" && result.trim() ? result : stdout).trim().slice(0, 400) || "(no output)"
+}
+
+export const claudeArgs = ({ systemPrompt, model, effort, jsonSchema }) => [
+  "--print",
+  "--output-format",
+  "json",
+  "--model",
+  model,
+  "--effort",
+  effort,
+  "--tools",
+  "",
+  "--safe-mode",
+  ...(systemPrompt ? ["--system-prompt", systemPrompt] : []),
+  ...(jsonSchema ? ["--json-schema", JSON.stringify(jsonSchema)] : []),
+]
+
+/**
+ * @param {string} userPrompt sent on stdin, so nothing has to survive shell quoting
+ * @returns {Promise<{text: string, structured: unknown, tokens: typeof NO_TOKENS, model: string | null}>}
+ */
+export function runClaude(userPrompt, { systemPrompt, model = "opus", effort = "high", timeoutMs, jsonSchema } = {}) {
+  const args = claudeArgs({ systemPrompt, model, effort, jsonSchema })
+
+  return new Promise((resolve, reject) => {
+    const child = spawn("claude", args, {
+      cwd: getScratchDir(),
+      env: childEnv(process.env),
+      stdio: ["pipe", "pipe", "pipe"],
+      timeout: timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    })
+
+    /*
+     * `setEncoding` is what keeps a multi-byte character whole, and without it the corruption is
+     * silent in every direction. A `data` chunk is a Buffer, so `stdout += c` decodes **that chunk
+     * alone**; a character straddling a chunk boundary loses both halves to U+FFFD. Measured across
+     * the shipped library on 2026-09-11: **21 of 3940 translations**, in 6 of 7 episodes — one
+     * example is `创业公司` arriving as `创␦␦␦公司`, three replacement characters for the three
+     * bytes of `业`. Nothing caught it, because U+FFFD is a legal code point: the JSON parses, the
+     * file is valid UTF-8, coverage is complete and every key matches a sentence. `setEncoding`
+     * puts a `StringDecoder` on the stream, which holds an incomplete sequence until its rest
+     * arrives. English-only output would never have shown this.
+     */
+    let stdout = ""
+    let stderr = ""
+    child.stdout.setEncoding("utf8")
+    child.stderr.setEncoding("utf8")
+    child.stdout.on("data", c => (stdout += c))
+    child.stderr.on("data", c => (stderr += c))
+
+    child.on("error", err =>
+      reject(new Error(err.code === "ENOENT" ? "`claude` CLI not found on PATH" : `spawn failed: ${err.message}`)),
+    )
+
+    child.on("close", (code, signal) => {
+      if (signal) return reject(new Error(`claude was killed by ${signal} (timeout?)`))
+      if (code !== 0) return reject(new Error(`claude exited ${code}: ${exitDetail(stdout, stderr)}`))
+
+      let envelope
+      try {
+        envelope = JSON.parse(stdout)
+      } catch {
+        return reject(new Error(`claude did not return JSON: ${stdout.trim().slice(0, 400)}`))
+      }
+      // The envelope is Claude Code's session record; `result` is the model's free text. There is no
+      // schema constraint on it — that is the price of not using the API's output_config.format.
+      if (envelope.is_error) return reject(new Error(`claude reported an error: ${envelope.result ?? "(no detail)"}`))
+      if (typeof envelope.result !== "string") return reject(new Error("claude returned no result text"))
+
+      resolve({
+        text: envelope.result,
+        structured: envelope.structured_output ?? null,
+        tokens: tokensUsed(envelope),
+        model: resolvedModel(envelope),
+      })
+    })
+
+    child.stdin.on("error", () => {}) // a crash on the far side surfaces via 'close', not here
+    child.stdin.end(userPrompt)
+  })
+}

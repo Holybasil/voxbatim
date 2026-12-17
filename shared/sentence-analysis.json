@@ -1,0 +1,204 @@
+{
+  "analyze": {
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["translation_zh", "meaning_zh", "clean_en", "expressions", "grammar", "confusables"],
+      "properties": {
+        "translation_zh": {
+          "type": "string"
+        },
+        "meaning_zh": {
+          "type": "string"
+        },
+        "clean_en": {
+          "type": "string"
+        },
+        "expressions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["surface", "lemma", "pos", "type", "sense_zh", "note_zh", "forms", "example_en", "example_zh"],
+            "properties": {
+              "surface": {
+                "type": "string"
+              },
+              "lemma": {
+                "type": "string"
+              },
+              "pos": {
+                "type": "string",
+                "enum": [
+                  "noun",
+                  "verb",
+                  "adjective",
+                  "adverb",
+                  "preposition",
+                  "conjunction",
+                  "pronoun",
+                  "determiner",
+                  "interjection",
+                  "phrase"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": ["word", "phrasal_verb", "idiom", "collocation", "phrase"]
+              },
+              "sense_zh": {
+                "type": "string"
+              },
+              "note_zh": {
+                "type": "string"
+              },
+              "forms": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "example_en": {
+                "type": "string"
+              },
+              "example_zh": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "grammar": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["point", "note_zh"],
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "note_zh": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "confusables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["words", "note_zh"],
+            "properties": {
+              "words": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "note_zh": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "learnerProperties": {
+      "saved_before": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "relation"],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "relation": {
+              "type": "string",
+              "enum": ["same_word", "near", "confusable"]
+            }
+          }
+        }
+      },
+      "based_on": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "ask": {
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["answer_zh", "expressions", "based_on"],
+      "properties": {
+        "answer_zh": {
+          "type": "string"
+        },
+        "expressions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["surface", "lemma", "pos", "type", "sense_zh", "note_zh", "forms", "example_en", "example_zh"],
+            "properties": {
+              "surface": {
+                "type": "string"
+              },
+              "lemma": {
+                "type": "string"
+              },
+              "pos": {
+                "type": "string",
+                "enum": [
+                  "noun",
+                  "verb",
+                  "adjective",
+                  "adverb",
+                  "preposition",
+                  "conjunction",
+                  "pronoun",
+                  "determiner",
+                  "interjection",
+                  "phrase"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": ["word", "phrasal_verb", "idiom", "collocation", "phrase"]
+              },
+              "sense_zh": {
+                "type": "string"
+              },
+              "note_zh": {
+                "type": "string"
+              },
+              "forms": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "example_en": {
+                "type": "string"
+              },
+              "example_zh": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

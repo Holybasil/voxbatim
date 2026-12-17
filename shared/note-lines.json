@@ -1,0 +1,79 @@
+{
+  "locateNoteCases": [
+    {
+      "name": "finds the saved lines where they still run in order",
+      "rows": ["A.", "B.", "C.", "D."],
+      "anchor": { "texts": ["B.", "C."], "firstOccurrence": 0 },
+      "expected": { "start": 1, "end": 2 }
+    },
+    {
+      "name": "finds one saved line",
+      "rows": ["A.", "B.", "C."],
+      "anchor": { "texts": ["C."], "firstOccurrence": 0 },
+      "expected": { "start": 2, "end": 2 }
+    },
+    {
+      "name": "prefers the occurrence the note was saved from when the run repeats",
+      "rows": ["Yeah.", "Right.", "So.", "Yeah.", "Right."],
+      "anchor": { "texts": ["Yeah.", "Right."], "firstOccurrence": 1 },
+      "expected": { "start": 3, "end": 4 }
+    },
+    {
+      "name": "skips an occurrence of the first line that is not followed by the rest",
+      "rows": ["Yeah.", "No.", "Yeah.", "Right."],
+      "anchor": { "texts": ["Yeah.", "Right."], "firstOccurrence": 0 },
+      "expected": { "start": 2, "end": 3 }
+    },
+    {
+      "name": "falls back to the first and last line when a middle line was reworded",
+      "rows": ["A.", "B.", "C changed.", "D.", "E."],
+      "anchor": { "texts": ["B.", "C.", "D."], "firstOccurrence": 0 },
+      "expected": { "start": 1, "end": 3 }
+    },
+    {
+      "name": "falls back across a re-split that added a line",
+      "rows": ["A.", "B.", "C one.", "C two.", "D."],
+      "anchor": { "texts": ["B.", "C one two.", "D."], "firstOccurrence": 0 },
+      "expected": { "start": 1, "end": 4 }
+    },
+    {
+      "name": "never reaches far past the saved length for the last line",
+      "rows": ["A.", "1.", "2.", "3.", "4.", "5.", "6.", "7.", "8.", "Z."],
+      "anchor": { "texts": ["A.", "M.", "Z."], "firstOccurrence": 0 },
+      "expected": null
+    },
+    {
+      "name": "ignores a far-off line that repeats the last line's text",
+      "rows": ["A.", "B changed.", "Yeah changed.", "1.", "2.", "3.", "4.", "5.", "6.", "7.", "8.", "Yeah."],
+      "anchor": { "texts": ["A.", "B.", "Yeah."], "firstOccurrence": 0 },
+      "expected": null
+    },
+    {
+      "name": "finds a long note whose middle was reworded",
+      "rows": ["A.", "1.", "2.", "3.", "4.", "5.", "6.", "7.", "8.", "9.", "10.", "11.", "Z."],
+      "anchor": {
+        "texts": ["A.", "1.", "2.", "3.", "4.", "5 said.", "6.", "7.", "8.", "9.", "10.", "11.", "Z."],
+        "firstOccurrence": 0
+      },
+      "expected": { "start": 0, "end": 12 }
+    },
+    {
+      "name": "is gone when the first line is gone",
+      "rows": ["A.", "B changed.", "C."],
+      "anchor": { "texts": ["B.", "C."], "firstOccurrence": 0 },
+      "expected": null
+    },
+    {
+      "name": "is gone when the last line is gone",
+      "rows": ["A.", "B.", "C changed."],
+      "anchor": { "texts": ["B.", "C."], "firstOccurrence": 0 },
+      "expected": null
+    },
+    {
+      "name": "takes the first occurrence when the saved one no longer exists",
+      "rows": ["Yeah.", "Right."],
+      "anchor": { "texts": ["Yeah.", "Right."], "firstOccurrence": 3 },
+      "expected": { "start": 0, "end": 1 }
+    }
+  ]
+}

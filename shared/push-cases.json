@@ -1,0 +1,126 @@
+{
+  "excerpt": [
+    {
+      "name": "short text stays",
+      "text": "今天听了很多。",
+      "out": "今天听了很多。"
+    },
+    {
+      "name": "trims and folds whitespace",
+      "text": "  今天\n听了\t 很多。 ",
+      "out": "今天 听了 很多。"
+    },
+    {
+      "name": "exactly 100 characters stays",
+      "text": "一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十",
+      "out": "一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十"
+    },
+    {
+      "name": "101 characters cut to 99 and an ellipsis",
+      "text": "一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十多",
+      "out": "一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九…"
+    },
+    {
+      "name": "an emoji with a variation selector is one character",
+      "text": "🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️",
+      "out": "🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️🌧️"
+    }
+  ],
+  "payload": [
+    {
+      "name": "a day summary with a badge and a receipt",
+      "in": {
+        "topic": "day",
+        "title": "Yesterday’s recap, fresh off the press!",
+        "body": "今天听了很多。",
+        "url": "https://voxbatim.example/records/2026-12-01/summary",
+        "badge": 1,
+        "id": "push-1",
+        "mutable": true
+      },
+      "out": {
+        "web_push": 8030,
+        "notification": {
+          "title": "Yesterday’s recap, fresh off the press!",
+          "body": "今天听了很多。",
+          "navigate": "https://voxbatim.example/records/2026-12-01/summary",
+          "tag": "day",
+          "data": {
+            "id": "push-1"
+          }
+        },
+        "app_badge": 1,
+        "mutable": true
+      }
+    },
+    {
+      "name": "without a receipt there is no mutable key",
+      "in": {
+        "topic": "week",
+        "title": "A little look back at your week.",
+        "body": "这周。",
+        "url": "https://voxbatim.example/records/week/2026-11-23/summary",
+        "badge": 2,
+        "id": "push-2",
+        "mutable": false
+      },
+      "out": {
+        "web_push": 8030,
+        "notification": {
+          "title": "A little look back at your week.",
+          "body": "这周。",
+          "navigate": "https://voxbatim.example/records/week/2026-11-23/summary",
+          "tag": "week",
+          "data": {
+            "id": "push-2"
+          }
+        },
+        "app_badge": 2
+      }
+    },
+    {
+      "name": "no badge leaves the badge out",
+      "in": {
+        "topic": "confirm",
+        "title": "Notifications are on",
+        "body": "I’ll let you know when your recap is ready.",
+        "url": "https://voxbatim.example/",
+        "badge": null,
+        "id": "push-3",
+        "mutable": false
+      },
+      "out": {
+        "web_push": 8030,
+        "notification": {
+          "title": "Notifications are on",
+          "body": "I’ll let you know when your recap is ready.",
+          "navigate": "https://voxbatim.example/",
+          "tag": "confirm",
+          "data": {
+            "id": "push-3"
+          }
+        }
+      }
+    }
+  ],
+  "options": [
+    {
+      "topic": "day",
+      "out": {
+        "TTL": 86400,
+        "urgency": "normal",
+        "topic": "day",
+        "timeout": 10000
+      }
+    },
+    {
+      "topic": "confirm",
+      "out": {
+        "TTL": 86400,
+        "urgency": "normal",
+        "topic": "confirm",
+        "timeout": 10000
+      }
+    }
+  ]
+}

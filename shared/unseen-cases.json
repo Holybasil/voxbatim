@@ -1,0 +1,88 @@
+[
+  { "name": "no notes", "day": null, "week": null, "count": 0 },
+  {
+    "name": "an unseen day with a comment",
+    "day": { "id": "d", "period": "2026-12-01", "seen_at": null, "body": { "empty": false, "comment": ["很好"] } },
+    "week": null,
+    "count": 1
+  },
+  {
+    "name": "an unseen day whose comment failed still counts",
+    "day": { "id": "d", "period": "2026-12-01", "seen_at": null, "body": { "empty": false, "comment": null } },
+    "week": null,
+    "count": 1
+  },
+  {
+    "name": "an unseen empty day does not count",
+    "day": { "id": "d", "period": "2026-12-01", "seen_at": null, "body": { "empty": true, "comment": null } },
+    "week": null,
+    "count": 0
+  },
+  {
+    "name": "a seen day does not count",
+    "day": {
+      "id": "d",
+      "period": "2026-12-01",
+      "seen_at": "2026-12-02T01:00:00.000Z",
+      "body": { "empty": false, "comment": ["很好"] }
+    },
+    "week": null,
+    "count": 0
+  },
+  {
+    "name": "a day whose body is not an object does not count",
+    "day": { "id": "d", "period": "2026-12-01", "seen_at": null, "body": null },
+    "week": null,
+    "count": 0
+  },
+  {
+    "name": "an unseen week",
+    "day": null,
+    "week": {
+      "id": "w",
+      "period": "2026-11-30",
+      "seen_at": null,
+      "body": { "week": { "start": "2026-11-23", "end": "2026-11-29" }, "summary": ["这周"] }
+    },
+    "count": 1
+  },
+  {
+    "name": "a seen week does not count",
+    "day": null,
+    "week": {
+      "id": "w",
+      "period": "2026-11-30",
+      "seen_at": "2026-11-30T09:00:00.000Z",
+      "body": { "week": { "start": "2026-11-23", "end": "2026-11-29" }, "summary": ["这周"] }
+    },
+    "count": 0
+  },
+  {
+    "name": "a week whose dates are not days does not count",
+    "day": null,
+    "week": { "id": "w", "period": "2026-11-30", "seen_at": null, "body": { "week": { "start": "monday", "end": 7 } } },
+    "count": 0
+  },
+  {
+    "name": "an unseen day and an unseen week",
+    "day": { "id": "d", "period": "2026-11-29", "seen_at": null, "body": { "empty": false, "comment": ["很好"] } },
+    "week": {
+      "id": "w",
+      "period": "2026-11-30",
+      "seen_at": null,
+      "body": { "week": { "start": "2026-11-23", "end": "2026-11-29" }, "summary": ["这周"] }
+    },
+    "count": 2
+  },
+  {
+    "name": "an unseen empty day and an unseen week",
+    "day": { "id": "d", "period": "2026-11-29", "seen_at": null, "body": { "empty": true } },
+    "week": {
+      "id": "w",
+      "period": "2026-11-30",
+      "seen_at": null,
+      "body": { "week": { "start": "2026-11-23", "end": "2026-11-29" }, "summary": null }
+    },
+    "count": 1
+  }
+]

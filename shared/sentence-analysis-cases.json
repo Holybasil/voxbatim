@@ -1,0 +1,67 @@
+{
+  "lemmaKeyCases": [
+    ["take off", "take off"],
+    ["Take off", "take off"],
+    ["take sth off", "take off"],
+    ["take sb/sth off", "take off"],
+    ["get the hang of sth", "get the hang of"],
+    ["put one's foot down", "put foot down"],
+    ["  Artifact ", "artifact"],
+    ["don’t sweat it", "don't sweat it"],
+    ["well-known", "well-known"],
+    ["(be) on the fence", "on the fence"],
+    ["at the end of the day.", "at the end of the day"],
+    ["ｔａｋｅ　ｏｆｆ", "take off"],
+    ["hold someone back", "hold back"],
+    ["an unlock", "unlock"],
+    ["a bunch of", "bunch of"],
+    ["a", "a"],
+    ["more of a(n) sth", "more of a"],
+    ["from a(n) adj perspective", "from a perspective"],
+    ["it's fair to say (that) ...", "it's fair to say"],
+    ["channel sth (into sth)", "channel"],
+    ["", ""]
+  ],
+  "locateSpanCases": [
+    ["Took it off", "So he, uh, took it off and said “I’m done” — Done!", "took it off"],
+    ["I'm done", "So he, uh, took it off and said “I’m done” — Done!", "I’m done"],
+    ["took  it\noff", "So he, uh, took it off and said “I’m done” — Done!", "took it off"],
+    ["on", "Done and gone", null],
+    ["done", "Done and gone", "Done"],
+    ["art", "the artifact is art", "art"],
+    ["put on", "Done and gone", null],
+    ["  ", "Done and gone", null],
+    ["Done and gone", "Done and gone", null]
+  ],
+  "gappedSpanCases": [
+    [
+      "go down this",
+      "And obviously I wanted to go down originally down this like nineties video camera look and feel.",
+      "go down originally down this"
+    ],
+    [
+      "add to your tool belt",
+      "Honestly, it's one more trick to add to, say, your tool box, your tool belt, and it pays off every week.",
+      "add to, say, your tool box, your tool belt"
+    ],
+    ["add to belt", "So add to to to to to to to to belt.", null],
+    ["to the point", "We want to get to the end of the day, the point is simple.", null],
+    ["out of the box", "Get out of the way of the car and the box.", null],
+    ["took off", "So he, uh, took it off and said “I’m done” — Done!", "took it off"],
+    ["I'm done", "and said “I’m, uh, done” — Done!", "I’m, uh, done"],
+    ["go down this", "go down to the river and past this", null],
+    ["take off", "he took it off", null],
+    ["done", "Done and gone", null],
+    ["done and gone", "Done, uh, and gone", null]
+  ],
+  "analyzeMessageCase": {
+    "input": {
+      "episodeName": "How Meta designed Muse",
+      "before": ["First line."],
+      "sentenceText": "It is an artifact of the process.",
+      "after": [],
+      "focus": "artifact of"
+    },
+    "expected": "<episode>How Meta designed Muse</episode>\n<before>\nFirst line.\n</before>\n<sentence>It is an artifact of the process.</sentence>\n<after>\n\n</after>\n<focus>artifact of</focus>"
+  }
+}

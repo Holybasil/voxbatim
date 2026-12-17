@@ -1,0 +1,34 @@
+---
+paths:
+  - "src/**"
+---
+
+**When a piece breaks (`components/Boundary`, `components/Notices`, `stores/notices.ts`)**
+
+- **A crash in one piece never takes the page or the audio down.** `InlineBoundary` (`catchError`) puts one muted line and an `md` primary Try again in the piece's place: the captions ("Captions couldn’t be shown."), the Records body, the mentor panel's content and search's results ("Results couldn’t be shown."). `NoticeBoundary` renders nothing in place and raises a notice naming the piece: the mentor panel, the Records tab's dot, the sentence drawer ("This line couldn’t open."). The one around the mentor dialog also resumes an episode the mentor paused (`closeFromMentor`). **Inline Try again calls `reset()`, never `retry()`.**
+- **Notices sit fixed at the top right under the capsule (`top-16 right-4`), on the `toast` layer, never at the top centre**, and are not Base UI toasts (no `Toast.Provider` in the app layout). A broken piece's notice has ✕ and an `sm` Try again (none for the mentor dialog, which is closed by then), belongs to the page it was raised on and is dropped on a page change; one piece mounted twice shares one notice (`id`). **A failed sign-in raises one too**, from the `voxbatim_sign_in_failed` cookie the auth routes set (`takeSignInReturn` reads and deletes it once per load): ✕ always, Try again only for `failed` and `expired`, back to the cookie's `from`; a cancelled sign-in raises none.
+- **A program error is never shown as offline; only `checkNetwork` decides**, a `HEAD` of a static file: **the offline notice ("You’re offline. Check your network.") has no ✕**, shows on `offline`, `navigator.onLine === false` or a failed check, and goes only when a check succeeds. A check runs on `online`, on a failed query or mutation, on a pull answering `unreachable`, on a `ChunkLoadError`, and while the notice shows, every 10s and when the page comes back to the front. A chunk that failed to download shows Try again alone in its place, no line; **after two failed downloads while online, Try again reloads the page**.
+- **Route-level pages**: `not-found.tsx` (logo, "This page doesn’t exist.", Go to Home), `podcasts/[slug]/error.tsx` (the episode's header, Try again and Go to Home), `(site)/error.tsx` (one line and Try again under the tabs), `error.tsx` and `global-error.tsx` ("Sorry, Voxbatim is down.", Try again reloads the page). A page-level Try again calls `retry()`, but not while offline.
+- **Nothing is reported anywhere but the browser console** (`console.error`).
+- **`crashSwitch(piece)` throws in a piece whenever it renders while the URL carries `?crash=<piece>`, until a Try again disarms it (`disarmCrashSwitch`), in development only**; a production build contains none of it.
+
+- **A 501 `not-set-up` is a missing key, not a fault: its text comes only from `notSetUpText` (`lib/not-set-up.ts`), with no Try again or Retry**, in the mentor dialog, the panel's chat and practice questions, review grading and summary, and line and word shadowing. Every other failure keeps its own text.
+
+**Toasts (`components/Toaster`)**
+
+- **A description never truncates.**
+- **The action stacks under the description and the close pins to the first line** (`-mt-1.5`), as in Base UI's anatomy (`Action` and `Close` inside `Toast.Content`). The action renders only when the toast carries `actionProps`: a `primary` `sm` button.
+
+**Across the site**
+
+- **⚠ A control pressed beside a text field never moves or unmounts when that field blurs, before its `click` arrives** (on iPadOS the blur precedes the `click`, whatever `pointerdown` does).
+- **⚠ A text field inside `PageShell`'s `<main>` is focused and scrolled by `KeyboardRoom`**: it takes the tap and focuses in place, scrolls the field above the keyboard, pads the scroller by the keyboard's height and scrolls back when the keyboard drops. Never `autoFocus` such a field or call `focus()` on it without `preventScroll`.
+- **⚠ A box drawn around a text field and larger than it focuses the field when its own padding is pressed (`pressBoxToFocus`).**
+- **`loading.tsx` is load-bearing** (without it a tap shows the old page for up to a second).
+- **Concurrent pulls of one query share a request** (`fetchQuery` joins the one in flight).
+- **A write cancels that query's pulls in flight before it touches the cache (`cancelQueries` in `onMutate`) and asks again once it settles (`invalidateQueries` in `onSettled`).** Every `pull*` goes through `fetchFresh`, which asks again when its pull was cancelled. `units` is `staleTime: Infinity`: mounting a control never sends a pull.
+- **Everything read from `/api/*` is a TanStack Query query** (`progress`, `completions`, `units`), on the one browser client from `lib/query-client.ts`, under `QueryProvider` in the root layout. Requests stay plain `fetch` (lint).
+- **Only `progress` and `completions` are persisted to localStorage, and only a confirmed `ok` answer** (`shouldPersistQuery`), **plus the session's answer (`me`)**, asked again once per visit. The persisted cache is dropped when another account or nobody is signed in (`AccountWatcher`) and on Sign out. A 401 is stored as `signed-out` with no rows, which drops the rows that came from the cache and the persisted copy. **`usePullView` returns the empty view while hydrating** (`useSyncExternalStore` with a `false` server snapshot); the cached rows appear just after. Do not rely on the restore being asynchronous: a `Suspense` boundary can hydrate after it has finished.
+- **Once this visit's `/api/session` answered 401 (`me` is `null`, `knownSignedOut`), no account request leaves the page**: `request()` throws `SignedOut` as a 401 would, and the two `keepalive` writes (`saveProgress`, `saveListening`) return at once; while `me` is unknown or unreachable they send. A signed-out tab asks `/api/session` again when another tab's saved cache gains `me` (`storage` event, `signedInElsewhere`), and going from signed out to signed in refetches every account query.
+- **A cached answer never counts as a pull**: a query has answered when its data or error is newer than `VISIT_START` (`viewOf`, `hasLoaded*`). The pill and the player's resume read restored rows anyway, through `settled`. The home page preloads the progress and completions GETs in `<head>` through `PreloadPulls`, during the server render only.
+- **The `bg-clip-text` band first in `<body>` keeps iPadOS from blurring the Home Screen app's header.** It stays fixed, `h-3` (over 10px), full width (at least 90%), on the `top-band` layer: above every overlay that covers the top centre (`modal-nested`, `modal`, `sheet`, `panel`). **Nothing that can unmount may sit above it at the top centre**, not even for a frame.

@@ -1,0 +1,1431 @@
+{
+  "reading": [
+    {
+      "name": "syllables joined with a middle dot",
+      "phonemes": ["k", "ae", "n", "d", "ih", "d", "ey", "t"],
+      "syllables": [3, 2, 3],
+      "out": "kæn·dɪ·deɪt"
+    },
+    {
+      "name": "ax r inside one syllable is ɚ",
+      "phonemes": ["m", "ae", "n", "ax", "jh", "ax", "r"],
+      "syllables": [3, 1, 3],
+      "out": "mæn·ə·dʒɚ"
+    },
+    {
+      "name": "er r is ɝ",
+      "phonemes": ["w", "er", "r", "k"],
+      "syllables": [4],
+      "out": "wɝk"
+    },
+    {
+      "name": "a pair split by a syllable break stays two sounds",
+      "phonemes": ["ax", "r", "iy"],
+      "syllables": [1, 2],
+      "out": "ə·ɹi"
+    },
+    {
+      "name": "y is j, uh is ʊ",
+      "phonemes": ["k", "y", "uh", "r", "iy", "ax", "s"],
+      "syllables": [3, 2, 2],
+      "out": "kjʊ·ɹi·əs"
+    },
+    {
+      "name": "a word Azure gives no spelling split for still has a reading",
+      "phonemes": ["t", "ow", "t", "ax", "l", "iy"],
+      "syllables": [2, 2, 2],
+      "out": "toʊ·tə·li"
+    },
+    {
+      "name": "no syllables: one piece",
+      "phonemes": ["k", "ae", "n", "d", "ih", "d", "ey", "t"],
+      "syllables": [],
+      "out": "kændɪdeɪt"
+    },
+    {
+      "name": "an r before a vowel opens the next syllable, so ax r stays two sounds",
+      "phonemes": ["l", "ih", "t", "ax", "r", "ax", "l", "iy"],
+      "syllables": [],
+      "out": "lɪtəɹəli"
+    },
+    {
+      "name": "er r is ɝ even before a vowel",
+      "phonemes": ["h", "er", "r", "iy"],
+      "syllables": [],
+      "out": "hɝi"
+    }
+  ],
+  "syllableCounts": [
+    {
+      "name": "each syllable is its phoneme names run together",
+      "phonemes": ["k", "ae", "n", "d", "ih", "d", "ey", "t"],
+      "syllables": ["kaen", "dih", "deyt"],
+      "out": [3, 2, 3]
+    },
+    {
+      "name": "a syllable with no vowel",
+      "phonemes": ["eh", "v", "r", "iy"],
+      "syllables": ["eh", "v", "riy"],
+      "out": [1, 1, 2]
+    },
+    {
+      "name": "syllables that do not spell the phonemes back",
+      "phonemes": ["k", "ae", "n"],
+      "syllables": ["kae", "t"],
+      "out": null
+    },
+    {
+      "name": "phonemes left over",
+      "phonemes": ["k", "ae", "n", "d"],
+      "syllables": ["kaen"],
+      "out": null
+    }
+  ],
+  "classify": [
+    {
+      "name": "a dropped middle syllable: its vowel sounds most like the consonant after it",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 53, "k"],
+        ["ae", 0, "ax"],
+        ["n", 10, "n"],
+        ["d", 0, "n"],
+        ["ih", 0, "d"],
+        ["d", 61, "d"],
+        ["ey", 100, "ey"],
+        ["t", 100, "t"]
+      ],
+      "original": [
+        ["k", 100],
+        ["ae", 98],
+        ["n", 100],
+        ["d", 95],
+        ["ih", 90],
+        ["d", 100],
+        ["ey", 100],
+        ["t", 96]
+      ],
+      "syllables": [
+        ["can", 3, 25],
+        ["di", 2, 0],
+        ["date", 3, 94]
+      ],
+      "out": {
+        "kind": "dropped",
+        "syllable": 1,
+        "phoneme": null,
+        "sound": "dɪ",
+        "said": "kæn·deɪt",
+        "say": "kæn·dɪ·deɪt"
+      }
+    },
+    {
+      "name": "a dropped syllable whose vowel sounds most like the consonant before it",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["m", 70, "m"],
+        ["ae", 38, "ey"],
+        ["n", 0, "n"],
+        ["ax", 7, "n"],
+        ["jh", 41, "jh"],
+        ["ax", 100, "ax"],
+        ["r", 100, "r"]
+      ],
+      "original": [
+        ["m", 95],
+        ["ae", 92],
+        ["n", 85],
+        ["ax", 80],
+        ["jh", 95],
+        ["ax", 90],
+        ["r", 90]
+      ],
+      "syllables": [
+        ["man", 3, 48],
+        ["a", 1, 7],
+        ["ger", 3, 84]
+      ],
+      "out": {
+        "kind": "dropped",
+        "syllable": 1,
+        "phoneme": null,
+        "sound": "ə",
+        "said": "mæn·dʒɚ",
+        "say": "mæn·ə·dʒɚ"
+      }
+    },
+    {
+      "name": "a vowel that sounds most like the vowel next to it is a dropped syllable too",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 90, "k"],
+        ["y", 88, "y"],
+        ["uh", 80, "uh"],
+        ["r", 85, "r"],
+        ["iy", 20, "ax"],
+        ["ax", 85, "ax"],
+        ["s", 90, "s"]
+      ],
+      "original": [
+        ["k", 95],
+        ["y", 90],
+        ["uh", 85],
+        ["r", 92],
+        ["iy", 100],
+        ["ax", 88],
+        ["s", 95]
+      ],
+      "syllables": [
+        ["cu", 3, 85],
+        ["ri", 2, 40],
+        ["ous", 2, 86]
+      ],
+      "out": {
+        "kind": "dropped",
+        "syllable": 1,
+        "phoneme": null,
+        "sound": "ɹi",
+        "said": "kjʊ·əs",
+        "say": "kjʊ·ɹi·əs"
+      }
+    },
+    {
+      "name": "points at the sound that falls short of the original, not at the learner's lowest syllable",
+      "error": "None",
+      "phonemes": [
+        ["m", 90, "m"],
+        ["ae", 80, "ae"],
+        ["n", 35, "n"],
+        ["ax", 20, "ax"],
+        ["jh", 85, "jh"],
+        ["ax", 92, "ax"],
+        ["r", 90, "r"]
+      ],
+      "original": [
+        ["m", 95],
+        ["ae", 92],
+        ["n", 85],
+        ["ax", 30],
+        ["jh", 95],
+        ["ax", 90],
+        ["r", 90]
+      ],
+      "syllables": [
+        ["man", 3, 62],
+        ["a", 1, 20],
+        ["ger", 3, 88]
+      ],
+      "out": {
+        "kind": "sound",
+        "syllable": 0,
+        "phoneme": 2,
+        "sound": "n",
+        "said": null,
+        "say": "mæn·ə·dʒɚ"
+      }
+    },
+    {
+      "name": "a vowel that sounds most like another vowel elsewhere is one sound, never a dropped syllable",
+      "error": "None",
+      "phonemes": [
+        ["d", 65, "d"],
+        ["ax", 42, "ih"],
+        ["s", 100, "s"],
+        ["k", 100, "k"],
+        ["r", 100, "r"],
+        ["ay", 100, "ay"],
+        ["b", 100, "b"]
+      ],
+      "original": [
+        ["d", 95],
+        ["ax", 90],
+        ["s", 100],
+        ["k", 100],
+        ["r", 100],
+        ["ay", 100],
+        ["b", 100]
+      ],
+      "syllables": [
+        ["de", 2, 52],
+        ["scribe", 5, 100]
+      ],
+      "out": {
+        "kind": "sound",
+        "syllable": 0,
+        "phoneme": 1,
+        "sound": "ə",
+        "said": null,
+        "say": "də·skɹaɪb"
+      }
+    },
+    {
+      "name": "only the last sound falls short: the ending",
+      "error": "None",
+      "phonemes": [
+        ["k", 95, "k"],
+        ["ae", 90, "ae"],
+        ["n", 92, "n"],
+        ["d", 88, "d"],
+        ["ih", 80, "ih"],
+        ["d", 90, "d"],
+        ["ey", 95, "ey"],
+        ["t", 12, "ey"]
+      ],
+      "original": [
+        ["k", 100],
+        ["ae", 98],
+        ["n", 100],
+        ["d", 95],
+        ["ih", 90],
+        ["d", 100],
+        ["ey", 100],
+        ["t", 96]
+      ],
+      "syllables": [
+        ["can", 3, 92],
+        ["di", 2, 84],
+        ["date", 3, 70]
+      ],
+      "out": {
+        "kind": "ending",
+        "syllable": 2,
+        "phoneme": 7,
+        "sound": "t",
+        "said": null,
+        "say": "kæn·dɪ·deɪt"
+      }
+    },
+    {
+      "name": "a last sound that is half of ɚ is named as ɚ",
+      "error": "None",
+      "phonemes": [
+        ["m", 90],
+        ["ae", 85],
+        ["n", 80],
+        ["ax", 75],
+        ["jh", 85],
+        ["ax", 80],
+        ["r", 20]
+      ],
+      "original": [
+        ["m", 95],
+        ["ae", 92],
+        ["n", 85],
+        ["ax", 80],
+        ["jh", 95],
+        ["ax", 90],
+        ["r", 90]
+      ],
+      "syllables": [
+        ["man", 3, 85],
+        ["a", 1, 75],
+        ["ger", 3, 60]
+      ],
+      "out": {
+        "kind": "ending",
+        "syllable": 2,
+        "phoneme": 6,
+        "sound": "ɚ",
+        "said": null,
+        "say": "mæn·ə·dʒɚ"
+      }
+    },
+    {
+      "name": "a word that was never said",
+      "error": "Omission",
+      "phonemes": [],
+      "original": [
+        ["dh", 90],
+        ["ax", 85]
+      ],
+      "syllables": [],
+      "out": {
+        "kind": "unheard",
+        "syllable": null,
+        "phoneme": null,
+        "sound": null,
+        "said": null,
+        "say": null
+      }
+    },
+    {
+      "name": "sounds that differ from the original's cannot be compared: unclear",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["dh", 30, "d"],
+        ["ax", 40, "ax"]
+      ],
+      "original": [
+        ["dh", 90],
+        ["iy", 95]
+      ],
+      "syllables": [["the", 2, 35]],
+      "out": {
+        "kind": "unclear",
+        "syllable": null,
+        "phoneme": null,
+        "sound": null,
+        "said": null,
+        "say": "ðə"
+      }
+    },
+    {
+      "name": "a low word where no single sound falls short: unclear",
+      "error": "None",
+      "phonemes": [
+        ["w", 55, "w"],
+        ["ah", 58, "ah"],
+        ["z", 50, "z"]
+      ],
+      "original": [
+        ["w", 80],
+        ["ah", 85],
+        ["z", 75]
+      ],
+      "syllables": [["was", 3, 54]],
+      "out": {
+        "kind": "unclear",
+        "syllable": null,
+        "phoneme": null,
+        "sound": null,
+        "said": null,
+        "say": "wʌz"
+      }
+    },
+    {
+      "name": "no original to compare with: unclear",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["w", 20, "w"],
+        ["ah", 10, "ah"],
+        ["z", 15, "z"]
+      ],
+      "original": null,
+      "syllables": [["was", 3, 15]],
+      "out": {
+        "kind": "unclear",
+        "syllable": null,
+        "phoneme": null,
+        "sound": null,
+        "said": null,
+        "say": "wʌz"
+      }
+    },
+    {
+      "name": "an older take without most-like sounds: a vowel Azure did not hear is a dropped syllable",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 80],
+        ["ae", 85],
+        ["n", 82],
+        ["d", 20],
+        ["ih", 5],
+        ["d", 40],
+        ["ey", 90],
+        ["t", 92]
+      ],
+      "original": [
+        ["k", 100],
+        ["ae", 98],
+        ["n", 100],
+        ["d", 95],
+        ["ih", 90],
+        ["d", 100],
+        ["ey", 100],
+        ["t", 96]
+      ],
+      "syllables": [
+        ["can", 3, 82],
+        ["di", 2, 10],
+        ["date", 3, 70]
+      ],
+      "out": {
+        "kind": "dropped",
+        "syllable": 1,
+        "phoneme": null,
+        "sound": "dɪ",
+        "said": "kæn·deɪt",
+        "say": "kæn·dɪ·deɪt"
+      }
+    },
+    {
+      "name": "an older take whose vowel was heard, only poorly: one sound, not a dropped syllable",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 80],
+        ["ae", 85],
+        ["n", 82],
+        ["d", 85],
+        ["ih", 35],
+        ["d", 40],
+        ["ey", 90],
+        ["t", 92]
+      ],
+      "original": [
+        ["k", 100],
+        ["ae", 98],
+        ["n", 100],
+        ["d", 95],
+        ["ih", 90],
+        ["d", 100],
+        ["ey", 100],
+        ["t", 96]
+      ],
+      "syllables": [
+        ["can", 3, 82],
+        ["di", 2, 55],
+        ["date", 3, 70]
+      ],
+      "out": {
+        "kind": "sound",
+        "syllable": 1,
+        "phoneme": 4,
+        "sound": "ɪ",
+        "said": null,
+        "say": "kæn·dɪ·deɪt"
+      }
+    },
+    {
+      "name": "an older take: the vowel was not heard though the consonant before it was, still a dropped syllable",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 100],
+        ["ae", 100],
+        ["n", 100],
+        ["d", 83],
+        ["ih", 0],
+        ["d", 47],
+        ["ey", 100],
+        ["t", 87]
+      ],
+      "original": [
+        ["k", 100],
+        ["ae", 100],
+        ["n", 85],
+        ["d", 76],
+        ["ih", 96],
+        ["d", 100],
+        ["ey", 100],
+        ["t", 87]
+      ],
+      "syllables": [
+        ["can", 3, 100],
+        ["di", 2, 55],
+        ["date", 3, 88]
+      ],
+      "out": {
+        "kind": "dropped",
+        "syllable": 1,
+        "phoneme": null,
+        "sound": "dɪ",
+        "said": "kæn·deɪt",
+        "say": "kæn·dɪ·deɪt"
+      }
+    },
+    {
+      "name": "the syllable whose vowel falls short is chosen over a lower-scored one where only a consonant does",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 95, "k"],
+        ["ae", 90, "ae"],
+        ["n", 92, "n"],
+        ["d", 88, "d"],
+        ["ih", 30, "ih"],
+        ["d", 10, "t"],
+        ["ey", 95, "ey"],
+        ["t", 90, "t"]
+      ],
+      "original": [
+        ["k", 100],
+        ["ae", 98],
+        ["n", 100],
+        ["d", 95],
+        ["ih", 90],
+        ["d", 100],
+        ["ey", 100],
+        ["t", 96]
+      ],
+      "syllables": [
+        ["can", 3, 92],
+        ["di", 2, 55],
+        ["date", 3, 50]
+      ],
+      "out": {
+        "kind": "sound",
+        "syllable": 1,
+        "phoneme": 4,
+        "sound": "ɪ",
+        "said": null,
+        "say": "kæn·dɪ·deɪt"
+      }
+    },
+    {
+      "name": "of two syllables whose vowels fall short, the one with the lower vowel is chosen whatever the syllable scores",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 20, "k"],
+        ["y", 25, "y"],
+        ["uh", 45, "uh"],
+        ["r", 80, "r"],
+        ["iy", 22, "iy"],
+        ["ax", 85, "ax"],
+        ["s", 90, "s"]
+      ],
+      "original": [
+        ["k", 95],
+        ["y", 90],
+        ["uh", 85],
+        ["r", 92],
+        ["iy", 100],
+        ["ax", 88],
+        ["s", 95]
+      ],
+      "syllables": [
+        ["cu", 3, 30],
+        ["ri", 2, 51],
+        ["ous", 2, 87]
+      ],
+      "out": {
+        "kind": "sound",
+        "syllable": 1,
+        "phoneme": 4,
+        "sound": "i",
+        "said": null,
+        "say": "kjʊ·ɹi·əs"
+      }
+    },
+    {
+      "name": "a one-syllable word never counts as a dropped syllable",
+      "error": "None",
+      "phonemes": [
+        ["w", 90, "w"],
+        ["uh", 10, "d"],
+        ["d", 85, "d"]
+      ],
+      "original": [
+        ["w", 95],
+        ["uh", 90],
+        ["d", 80]
+      ],
+      "syllables": [["would", 3, 50]],
+      "out": {
+        "kind": "sound",
+        "syllable": 0,
+        "phoneme": 1,
+        "sound": "ʊ",
+        "said": null,
+        "say": "wʊd"
+      }
+    },
+    {
+      "name": "syllables tied on Azure's score: the one holding the widest gap",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 48, "k"],
+        ["y", 48, "y"],
+        ["uh", 48, "uh"],
+        ["r", 48, "r"],
+        ["iy", 48, "iy"],
+        ["ax", 48, "ax"],
+        ["s", 48, "s"]
+      ],
+      "original": [
+        ["k", 95],
+        ["y", 90],
+        ["uh", 85],
+        ["r", 92],
+        ["iy", 100],
+        ["ax", 88],
+        ["s", 95]
+      ],
+      "syllables": [
+        ["cu", 3, 48],
+        ["ri", 2, 48],
+        ["ous", 2, 48]
+      ],
+      "out": {
+        "kind": "sound",
+        "syllable": 1,
+        "phoneme": 4,
+        "sound": "i",
+        "said": null,
+        "say": "kjʊ·ɹi·əs"
+      }
+    },
+    {
+      "name": "no syllables from Azure: the word is one piece and the widest gap is named",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 80],
+        ["ae", 85],
+        ["n", 82],
+        ["d", 20],
+        ["ih", 5],
+        ["d", 40],
+        ["ey", 90],
+        ["t", 92]
+      ],
+      "original": [
+        ["k", 100],
+        ["ae", 98],
+        ["n", 100],
+        ["d", 95],
+        ["ih", 90],
+        ["d", 100],
+        ["ey", 100],
+        ["t", 96]
+      ],
+      "syllables": [],
+      "out": {
+        "kind": "sound",
+        "syllable": 0,
+        "phoneme": 4,
+        "sound": "ɪ",
+        "said": null,
+        "say": "kændɪdeɪt"
+      }
+    },
+    {
+      "name": "syllables that do not add up to the sounds are ignored",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 80],
+        ["ae", 85],
+        ["n", 82],
+        ["d", 20],
+        ["ih", 5],
+        ["d", 40],
+        ["ey", 90],
+        ["t", 92]
+      ],
+      "original": [
+        ["k", 100],
+        ["ae", 98],
+        ["n", 100],
+        ["d", 95],
+        ["ih", 90],
+        ["d", 100],
+        ["ey", 100],
+        ["t", 96]
+      ],
+      "syllables": [
+        ["can", 3, 82],
+        ["di", 2, 10]
+      ],
+      "out": {
+        "kind": "sound",
+        "syllable": 0,
+        "phoneme": 4,
+        "sound": "ɪ",
+        "said": null,
+        "say": "kændɪdeɪt"
+      }
+    },
+    {
+      "name": "only the last vowel of a longer word falls short: the ending, before a dropped syllable is considered",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["h", 100, "h"],
+        ["y", 100, "y"],
+        ["uw", 100, "uw"],
+        ["m", 100, "m"],
+        ["ih", 52, "ih"],
+        ["n", 69, "n"],
+        ["l", 100, "l"],
+        ["iy", 0, "l"]
+      ],
+      "original": [
+        ["h", 100],
+        ["y", 100],
+        ["uw", 100],
+        ["m", 47],
+        ["ih", 10],
+        ["n", 100],
+        ["l", 100],
+        ["iy", 92]
+      ],
+      "syllables": [
+        ["hu", 3, 100],
+        ["man", 3, 80],
+        ["ly", 2, 50]
+      ],
+      "out": {
+        "kind": "ending",
+        "syllable": 2,
+        "phoneme": 7,
+        "sound": "i",
+        "said": null,
+        "say": "hju·mɪn·li"
+      }
+    },
+    {
+      "name": "an older take where only the last vowel was not heard: the ending too",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["h", 100],
+        ["y", 100],
+        ["uw", 100],
+        ["m", 100],
+        ["ih", 52],
+        ["n", 69],
+        ["l", 100],
+        ["iy", 0]
+      ],
+      "original": [
+        ["h", 100],
+        ["y", 100],
+        ["uw", 100],
+        ["m", 47],
+        ["ih", 10],
+        ["n", 100],
+        ["l", 100],
+        ["iy", 92]
+      ],
+      "syllables": [
+        ["hu", 3, 100],
+        ["man", 3, 80],
+        ["ly", 2, 50]
+      ],
+      "out": {
+        "kind": "ending",
+        "syllable": 2,
+        "phoneme": 7,
+        "sound": "i",
+        "said": null,
+        "say": "hju·mɪn·li"
+      }
+    },
+    {
+      "name": "with most-like sounds, the syllable whose vowel was swallowed is chosen over a lower vowel heard as another vowel",
+      "error": "Mispronunciation",
+      "phonemes": [
+        ["k", 53, "k"],
+        ["ae", 0, "ax"],
+        ["n", 10, "n"],
+        ["d", 0, "n"],
+        ["ih", 3, "d"],
+        ["d", 61, "d"],
+        ["ey", 100, "ey"],
+        ["t", 100, "t"]
+      ],
+      "original": [
+        ["k", 100],
+        ["ae", 98],
+        ["n", 100],
+        ["d", 95],
+        ["ih", 90],
+        ["d", 100],
+        ["ey", 100],
+        ["t", 96]
+      ],
+      "syllables": [
+        ["can", 3, 25],
+        ["di", 2, 2],
+        ["date", 3, 94]
+      ],
+      "out": {
+        "kind": "dropped",
+        "syllable": 1,
+        "phoneme": null,
+        "sound": "dɪ",
+        "said": "kæn·deɪt",
+        "say": "kæn·dɪ·deɪt"
+      }
+    }
+  ],
+  "cutOffAtEnd": [
+    {
+      "name": "the last three words were never said",
+      "said": 7,
+      "omitted": 3,
+      "out": true
+    },
+    {
+      "name": "a long line needs its last fifth missing: three is not enough",
+      "said": 17,
+      "omitted": 3,
+      "out": false
+    },
+    {
+      "name": "a long line with its last fifth missing",
+      "said": 16,
+      "omitted": 4,
+      "out": true
+    },
+    {
+      "name": "words dropped in the middle do not count",
+      "said": 10,
+      "omitted": 0,
+      "replace": {
+        "3": ["Omission", "None"],
+        "4": ["Omission", "None"],
+        "5": ["Omission", "None"]
+      },
+      "out": false
+    },
+    {
+      "name": "an ending the original speaker also swallowed",
+      "said": 7,
+      "omitted": 3,
+      "replace": {
+        "8": ["Omission", "Omission"]
+      },
+      "out": false
+    },
+    {
+      "name": "fillers at the end are skipped",
+      "said": 7,
+      "omitted": 3,
+      "append": [
+        ["Omission", "None", true],
+        ["Omission", "None", true]
+      ],
+      "out": true
+    },
+    {
+      "name": "a last word the recognizer could not line up is looked past",
+      "said": 7,
+      "omitted": 3,
+      "append": [[null, "None"]],
+      "out": true
+    },
+    {
+      "name": "a take with no original to compare",
+      "said": 7,
+      "omitted": 3,
+      "noOriginal": true,
+      "out": true
+    }
+  ],
+  "digest": [
+    {
+      "name": "one day: takes of the same line in order, a cut-off take skipped, fillers left out",
+      "rows": [
+        {
+          "day": "2026-12-05",
+          "at": "2026-12-05T02:00:00.000Z",
+          "slug": "ep-a",
+          "sentence": "A strong candidate would win.",
+          "score": 70,
+          "words": [
+            ["A", true, [["ax", 90]], [["ax", 95]]],
+            [
+              "strong",
+              true,
+              [
+                ["s", 90],
+                ["t", 90],
+                ["r", 90],
+                ["ao", 90],
+                ["ng", 90]
+              ],
+              [
+                ["s", 95],
+                ["t", 95],
+                ["r", 95],
+                ["ao", 95],
+                ["ng", 95]
+              ]
+            ],
+            [
+              "candidate",
+              false,
+              [
+                ["k", 80],
+                ["ae", 85],
+                ["n", 82],
+                ["d", 20],
+                ["ih", 5],
+                ["d", 70],
+                ["ey", 90],
+                ["t", 92]
+              ],
+              [
+                ["k", 100],
+                ["ae", 98],
+                ["n", 100],
+                ["d", 95],
+                ["ih", 90],
+                ["d", 100],
+                ["ey", 100],
+                ["t", 96]
+              ]
+            ],
+            [
+              "would",
+              true,
+              [
+                ["w", 90],
+                ["uh", 90],
+                ["d", 85]
+              ],
+              [
+                ["w", 95],
+                ["uh", 90],
+                ["d", 80]
+              ]
+            ],
+            [
+              "win.",
+              true,
+              [
+                ["w", 90],
+                ["ih", 90],
+                ["n", 85]
+              ],
+              [
+                ["w", 95],
+                ["ih", 90],
+                ["n", 80]
+              ]
+            ]
+          ]
+        },
+        {
+          "day": "2026-12-05",
+          "at": "2026-12-05T02:01:00.000Z",
+          "slug": "ep-a",
+          "sentence": "A strong candidate would win.",
+          "score": 85,
+          "words": [
+            ["A", true, [["ax", 90]], [["ax", 95]]],
+            ["strong", true, [["s", 90]], [["s", 95]]],
+            [
+              "candidate",
+              false,
+              [
+                ["k", 80],
+                ["ae", 85],
+                ["n", 82],
+                ["d", 75],
+                ["ih", 10],
+                ["d", 70],
+                ["ey", 90],
+                ["t", 92]
+              ],
+              [
+                ["k", 100],
+                ["ae", 98],
+                ["n", 100],
+                ["d", 95],
+                ["ih", 90],
+                ["d", 100],
+                ["ey", 100],
+                ["t", 96]
+              ]
+            ],
+            ["would", true, [["w", 90]], [["w", 95]]],
+            ["win.", true, [["w", 90]], [["w", 95]]]
+          ]
+        },
+        {
+          "day": "2026-12-05",
+          "at": "2026-12-05T02:02:00.000Z",
+          "slug": "ep-a",
+          "sentence": "A strong candidate would win.",
+          "score": 95,
+          "words": [
+            ["A", true, [["ax", 90]], [["ax", 95]]],
+            ["strong", true, [["s", 90]], [["s", 95]]],
+            ["candidate", true, [["k", 90]], [["k", 100]]],
+            ["would", true, [["w", 90]], [["w", 95]]],
+            ["win.", true, [["w", 90]], [["w", 95]]]
+          ]
+        },
+        {
+          "day": "2026-12-05",
+          "at": "2026-12-05T02:03:00.000Z",
+          "slug": "ep-a",
+          "sentence": "The manager left.",
+          "score": 60,
+          "words": [
+            [
+              "The",
+              false,
+              "Omission",
+              [
+                ["dh", 90],
+                ["ax", 85]
+              ]
+            ],
+            [
+              "manager",
+              false,
+              [
+                ["m", 90],
+                ["ae", 80],
+                ["n", 35],
+                ["ax", 70],
+                ["jh", 85],
+                ["ax", 92],
+                ["r", 90]
+              ],
+              [
+                ["m", 95],
+                ["ae", 92],
+                ["n", 85],
+                ["ax", 80],
+                ["jh", 95],
+                ["ax", 90],
+                ["r", 90]
+              ]
+            ],
+            ["left.", true, [["l", 90]], [["l", 95]]]
+          ]
+        },
+        {
+          "day": "2026-12-05",
+          "at": "2026-12-05T02:04:00.000Z",
+          "slug": "ep-a",
+          "sentence": "One two three four five six.",
+          "score": 30,
+          "words": [
+            ["One", true, [["w", 90]], [["w", 95]]],
+            ["two", true, [["t", 90]], [["t", 95]]],
+            ["three", true, [["th", 90]], [["th", 95]]],
+            ["four", false, "Omission", [["f", 95]]],
+            ["five", false, "Omission", [["f", 95]]],
+            ["six.", false, "Omission", [["s", 95]]]
+          ]
+        },
+        {
+          "day": "2026-12-05",
+          "at": "2026-12-05T02:05:00.000Z",
+          "slug": "ep-b",
+          "sentence": "Um, the candidate left.",
+          "score": 92,
+          "words": [
+            ["Um,", true, "Omission", [["ah", 90]], true],
+            ["the", true, [["dh", 90]], [["dh", 95]]],
+            ["candidate", true, [["k", 90]], [["k", 100]]],
+            ["left.", true, [["l", 90]], [["l", 95]]]
+          ]
+        }
+      ],
+      "out": {
+        "lines": 3,
+        "takes": 5,
+        "lineDays": 3,
+        "clean": 2,
+        "words": [
+          {
+            "word": "candidate",
+            "takes": 4,
+            "dark": 2,
+            "kind": "sound",
+            "sound": "i",
+            "say": "kandidayt",
+            "said": null,
+            "fixed": 1,
+            "still": 0
+          },
+          {
+            "word": "the",
+            "takes": 2,
+            "dark": 1,
+            "kind": "unheard",
+            "sound": null,
+            "say": null,
+            "said": null,
+            "fixed": 0,
+            "still": 0
+          },
+          {
+            "word": "manager",
+            "takes": 1,
+            "dark": 1,
+            "kind": "sound",
+            "sound": "n",
+            "say": "manəjər",
+            "said": null,
+            "fixed": 0,
+            "still": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "with Azure's own word list: syllables and most-like sounds, an inserted word passed over, a line still wrong at its last take",
+      "rows": [
+        {
+          "day": "2026-12-08",
+          "at": "2026-12-08T02:00:00.000Z",
+          "slug": "ep-a",
+          "sentence": "A candidate would.",
+          "score": 80,
+          "words": [
+            ["A", true, [["ax", 97]], [["ax", 95]]],
+            ["candidate", true, [["k", 90]], [["k", 100]]],
+            ["would.", true, [["w", 90]], [["w", 95]]]
+          ],
+          "rawWords": [
+            ["a", "None", [["ax", 97, "ax"]], [["ax", "a", 97]]],
+            ["candidate", "None", [["k", 90, "k"]], [["k", "can", 90]]],
+            ["would", "None", [["w", 90, "w"]], [["w", "would", 90]]]
+          ]
+        },
+        {
+          "day": "2026-12-08",
+          "at": "2026-12-08T02:01:00.000Z",
+          "slug": "ep-a",
+          "sentence": "A candidate would.",
+          "score": 55,
+          "words": [
+            ["A", true, [["ax", 97]], [["ax", 95]]],
+            [
+              "candidate",
+              false,
+              [
+                ["k", 53],
+                ["ae", 0],
+                ["n", 10],
+                ["d", 0],
+                ["ih", 0],
+                ["d", 61],
+                ["ey", 100],
+                ["t", 100]
+              ],
+              [
+                ["k", 100],
+                ["ae", 98],
+                ["n", 100],
+                ["d", 95],
+                ["ih", 90],
+                ["d", 100],
+                ["ey", 100],
+                ["t", 96]
+              ]
+            ],
+            ["would.", true, [["w", 90]], [["w", 95]]]
+          ],
+          "rawWords": [
+            ["a", "None", [["ax", 97, "ax"]], [["ax", "a", 97]]],
+            ["uh", "Insertion", [], []],
+            [
+              "candidate",
+              "Mispronunciation",
+              [
+                ["k", 53, "k"],
+                ["ae", 0, "ax"],
+                ["n", 10, "n"],
+                ["d", 0, "n"],
+                ["ih", 0, "d"],
+                ["d", 61, "d"],
+                ["ey", 100, "ey"],
+                ["t", 100, "t"]
+              ],
+              [
+                ["kaen", "can", 25],
+                ["dih", "di", 0],
+                ["deyt", "date", 94]
+              ]
+            ],
+            ["would", "None", [["w", 90, "w"]], [["w", "would", 90]]]
+          ]
+        }
+      ],
+      "out": {
+        "lines": 1,
+        "takes": 2,
+        "lineDays": 1,
+        "clean": 1,
+        "words": [
+          {
+            "word": "candidate",
+            "takes": 2,
+            "dark": 1,
+            "kind": "dropped",
+            "sound": "dih",
+            "say": "kan·dih·dayt",
+            "said": "kan·dayt",
+            "fixed": 0,
+            "still": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "a word wrong two ways equally often: the kind earlier in dropped, ending, sound, unheard, unclear; the same kind, the later take",
+      "rows": [
+        {
+          "day": "2026-12-08",
+          "at": "2026-12-08T02:00:00.000Z",
+          "slug": "ep-a",
+          "sentence": "Get us.",
+          "score": 60,
+          "words": [
+            [
+              "Get",
+              false,
+              [
+                ["g", 90],
+                ["eh", 30],
+                ["t", 90]
+              ],
+              [
+                ["g", 95],
+                ["eh", 95],
+                ["t", 95]
+              ]
+            ],
+            [
+              "us.",
+              false,
+              [
+                ["dh", 20],
+                ["ih", 90],
+                ["s", 90]
+              ],
+              [
+                ["dh", 95],
+                ["ih", 95],
+                ["s", 95]
+              ]
+            ]
+          ]
+        },
+        {
+          "day": "2026-12-08",
+          "at": "2026-12-08T02:01:00.000Z",
+          "slug": "ep-a",
+          "sentence": "Get us.",
+          "score": 62,
+          "words": [
+            [
+              "Get",
+              false,
+              [
+                ["g", 90],
+                ["eh", 90],
+                ["t", 20]
+              ],
+              [
+                ["g", 95],
+                ["eh", 95],
+                ["t", 95]
+              ]
+            ],
+            [
+              "us.",
+              false,
+              [
+                ["dh", 90],
+                ["ih", 20],
+                ["s", 90]
+              ],
+              [
+                ["dh", 95],
+                ["ih", 95],
+                ["s", 95]
+              ]
+            ]
+          ]
+        },
+        {
+          "day": "2026-12-08",
+          "at": "2026-12-08T02:02:00.000Z",
+          "slug": "ep-a",
+          "sentence": "Get us.",
+          "score": 61,
+          "words": [
+            [
+              "Get",
+              false,
+              [
+                ["g", 90],
+                ["eh", 30],
+                ["t", 90]
+              ],
+              [
+                ["g", 95],
+                ["eh", 95],
+                ["t", 95]
+              ]
+            ],
+            [
+              "us.",
+              true,
+              [
+                ["dh", 90],
+                ["ih", 90],
+                ["s", 90]
+              ],
+              [
+                ["dh", 95],
+                ["ih", 95],
+                ["s", 95]
+              ]
+            ]
+          ]
+        },
+        {
+          "day": "2026-12-08",
+          "at": "2026-12-08T02:03:00.000Z",
+          "slug": "ep-a",
+          "sentence": "Get us.",
+          "score": 59,
+          "words": [
+            [
+              "Get",
+              false,
+              [
+                ["g", 90],
+                ["eh", 90],
+                ["t", 20]
+              ],
+              [
+                ["g", 95],
+                ["eh", 95],
+                ["t", 95]
+              ]
+            ],
+            [
+              "us.",
+              true,
+              [
+                ["dh", 90],
+                ["ih", 90],
+                ["s", 90]
+              ],
+              [
+                ["dh", 95],
+                ["ih", 95],
+                ["s", 95]
+              ]
+            ]
+          ]
+        }
+      ],
+      "out": {
+        "lines": 1,
+        "takes": 4,
+        "lineDays": 1,
+        "clean": 0,
+        "words": [
+          {
+            "word": "get",
+            "takes": 4,
+            "dark": 4,
+            "kind": "ending",
+            "sound": "t",
+            "say": "get",
+            "said": null,
+            "fixed": 0,
+            "still": 1
+          },
+          {
+            "word": "us",
+            "takes": 4,
+            "dark": 2,
+            "kind": "sound",
+            "sound": "i",
+            "say": "dhis",
+            "said": null,
+            "fixed": 1,
+            "still": 0
+          }
+        ]
+      }
+    }
+  ]
+}
