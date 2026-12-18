@@ -21,6 +21,12 @@ One thing has one word across the site. Use these in new copy, and wherever a pr
 
 **mentor** — the AI in the app. It can read and talk, never change what you saved or when you review it. The site calls the Claude API; the nightly job runs `claude -p` on a subscription.
 
+**nightly job** (`mentor-daily.yml`) — the GitHub Actions workflow Vercel's cron starts each night through `/api/cron/mentor-daily`. It runs `scripts/mentor/daily.mjs`: each account's daily record and weekly summary, the next day's review plan, the pushes.
+
+**daily record, weekly summary** (`mentor_notes` kinds `day_summary`, and `mentor_overview` with a `week`) — the mentor's summary of one learning day, written by the nightly job after it, and of one Monday-to-Sunday week, written on the Monday after. Records shows both under Summary.
+
+**learning day** — a day that starts at midnight at `shared/settings.json`'s `utcOffset` (`dayKey`, `shared/day.ts`). `review_attempts.session_id` holds it.
+
 **explanation** (Explain, `sentence_analyses`) — what the mentor says about one line. Paid for once, then read from the database.
 
 **follow-up** (`mentor_messages`) — a question under one line's explanation. The chat in the mentor panel is separate: it is about the page beside it.
@@ -63,6 +69,10 @@ One thing has one word across the site. Use these in new copy, and wherever a pr
 
 **dead air** — silence before the first word or after the last. Only the two ends are trimmed.
 
+**transport** — the episode page's playback controls (`Player`): previous, play, next and the controls beside them.
+
+**evening routine** — the scheduled run of `scripts/routine/new-episode.sh`: a tmux session in which Claude Code picks one episode and adds it through `add-episode.mjs`.
+
 ## Caption timing
 
 **VTT, cue** — a caption file, and one entry in it: a time range and its text. A cue is not a sentence; `vtt-to-sentences.mjs` puts sentences back together.
@@ -70,3 +80,5 @@ One thing has one word across the site. Use these in new copy, and wherever a pr
 **DTW, `t_dtw`** — how whisper times each word, and the time it gives. `t_dtw` is the **end** of a word, so a word starts at the `t_dtw` before it. Without the `-nfa` flag it fails silently: every time comes out negative.
 
 **snap, retime** — two ways to fix when a line appears. `align.mjs --snap` moves the switch onto a silence. `retime.mjs` moves it onto the measured word times, and is the one to use.
+
+**gap-skip** — while playing, a playhead that falls between two caption lines jumps to the next line's start (`lineIndexAt`, through `jumpToTime`).

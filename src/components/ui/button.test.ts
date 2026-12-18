@@ -6,7 +6,7 @@ import { buttonVariants } from "./button"
 
 const classes = (props: Parameters<typeof buttonVariants>[0]) => cn(buttonVariants(props)).split(" ")
 
-const ICONS = ["icon-solid", "icon-chip", "icon"] as const
+const ICONS = ["icon-solid", "icon"] as const
 const TEXTUAL = ["primary", "danger", "text"] as const
 const SIZES = ["sm", "md", "lg"] as const
 
@@ -31,18 +31,9 @@ describe("buttonVariants", () => {
     (variant, size) => {
       const list = classes({ variant, size })
       expect(list.some(c => /^(h|px)-\d+$/.test(c) || /^text-(meta|note)$/.test(c))).toBe(false)
-      const [small, usual] = variant === "icon-chip" ? ["size-7", "size-9"] : ["size-9", "size-11"]
-      expect(list.filter(c => /^size-\d+$/.test(c))).toEqual([size === "sm" ? small : usual])
+      expect(list.filter(c => /^size-\d+$/.test(c))).toEqual([size === "sm" ? "size-9" : "size-11"])
     },
   )
-
-  it("draws every chip's disc on the button itself, so the box is what shows", () => {
-    for (const size of [...SIZES, "inline" as const]) {
-      const list = classes({ variant: "icon-chip", size })
-      expect(list.some(c => c.includes("before:"))).toBe(false)
-      expect(list).toEqual(expect.arrayContaining(["bg-scrim/30", "backdrop-blur-sm"]))
-    }
-  })
 
   it("fills the destructive confirm with a tint of its red", () => {
     for (const size of SIZES) expect(classes({ variant: "danger", size })).toContain("bg-danger/10")

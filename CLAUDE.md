@@ -6,27 +6,33 @@ What a term means → [GLOSSARY.md](./GLOSSARY.md). VTT, DAI, cue, guid, DTW, `t
 rest are used unexplained throughout these files; that is the one place they are defined.
 
 The rest of the rules are in `claude-config/rules/`, linked from `.claude/rules/`; skills likewise live in
-`claude-config/skills/`. Edit and create them there and add the link for a new one, since `.claude/` asks before
-every write. Claude Code loads each rule file only once a session reads or edits a file under its paths:
+`claude-config/skills/`. Edit and create them there, since `.claude/` asks before every write; link a new one from the
+repository root with `ln -s ../../claude-config/rules/<name>.md .claude/rules/<name>.md` (a skill:
+`ln -s ../../claude-config/skills/<name> .claude/skills/<name>`). Claude Code loads each rule file only once a session
+reads or edits a file under its paths:
 
 | File | Loaded for | Covers |
 |---|---|---|
 | [runtime.md](./claude-config/rules/runtime.md) | `src/**` | Errors, toasts, queries and caching, site-wide traps |
-| `episode.md`, `mentor-dialog.md`, `mentor-panel.md`, `notes.md`, `records.md`, `saved-expressions.md`, `review.md`, `finished.md`, `notifications.md`, `site-nav.md`, `search.md` | that feature's files under `src/` | How that feature behaves |
+| `episode.md`, `mentor-dialog.md`, `mentor-panel.md`, `notes.md`, `records.md`, `saved-expressions.md`, `review.md`, `finished.md`, `notifications.md`, `site-nav.md`, `search.md` | that feature's files under `src/` and `shared/`; for `review.md` and `notifications.md` also the mentor scripts | How that feature behaves |
 | [frontend-conventions.md](./claude-config/rules/frontend-conventions.md) | `src/**` | Components, Base UI, Tailwind |
 | [design.md](./claude-config/rules/design.md) | `src/**` | Design judgement, tokens, type, spacing, layout, waiting |
 | [design-components.md](./claude-config/rules/design-components.md) | `src/components/**`, `src/app/**/_components/**`, `src/app/**/*.tsx`, `src/**/*.css` | How controls look and which to pick |
-| [backend-conventions.md](./claude-config/rules/backend-conventions.md) | `src/app/api/**`, the server-side `src/lib/` files, the schema and units scripts | API handlers, the units column list, sessions, `episode_completions` |
-| [data-contracts.md](./claude-config/rules/data-contracts.md) | `scripts/**`, `src/**`, `public/podcast-folder/**` | Episode file formats, and the caption timing and text the player depends on |
+| [backend-conventions.md](./claude-config/rules/backend-conventions.md) | `src/app/api/**`, the server-side `src/lib/` files, the schema, units and account scripts, `scripts/mentor/**`, `shared/selection.ts` | API handlers, the units column list, sessions, `episode_completions` |
+| [data-contracts.md](./claude-config/rules/data-contracts.md) | `scripts/**`, `src/**`, `public/podcast-folder/**`, `shared/**` | Episode file formats, and the caption timing and text the player depends on |
 | [pipeline.md](./claude-config/rules/pipeline.md) | `scripts/**`, `public/podcast-folder/**` | Content scripts: audio, ad trimming, splitting, aligning, translating |
 
-**A session that runs a content script without having read a file under those paths reads `pipeline.md` and
-`data-contracts.md` first.**
+Any agent other than Claude Code reads a row's file before reading or editing a path in that row.
+
+**A session that runs a content script without having read a file under `scripts/` or `public/podcast-folder/` reads
+`pipeline.md` and `data-contracts.md` first.** A session that runs `db-migrate.mjs`, `delete-account.mjs` or
+`scripts/mentor/*` reads `backend-conventions.md` first. A session drawing a mockup reads `design.md` and
+`design-components.md` first.
 
 ## Working agreement
 
 - Keep the rule files free of narrative. A new rule goes in the narrowest file whose paths cover every session that needs it.
-- The episodes are yours: a copy of this repository that holds captions and translations of other people's shows stays private.
+- Never push a copy holding episodes (captions and translations of other people's shows) to a public repository or a fork.
 
 ## Project
 
@@ -43,8 +49,8 @@ pnpm dev --experimental-https --experimental-https-key <key.pem> --experimental-
 pnpm build              # production build; writes to .next
 pnpm start              # serve the production build, port 3000; PORT=xxxx to change
 pnpm lint               # eslint . (prettier violations are errors), then check-design-tokens.mjs, then check-conflict-markers.mjs, then check-rule-size.mjs
-pnpm test               # both suites: node --test over scripts/, then vitest over src/
-pnpm test:scripts       # scripts/**/*.test.mjs only (node:test)
+pnpm test               # both suites: node --test over scripts/ and shared/, then vitest over src/
+pnpm test:scripts       # scripts/**/*.test.mjs and shared/**/*.test.mjs only (node:test)
 pnpm test:src           # src/**/*.test.ts only (vitest)
 pnpm test:watch         # vitest in watch mode
 pnpm exec tsc --noEmit  # type check; there is no typecheck script

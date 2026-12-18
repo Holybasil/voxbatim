@@ -103,7 +103,7 @@ const ListenPill = ({
       aria-label={description}
       className={cn(
         "inline-flex h-8 items-center gap-2 rounded-full px-3 text-label text-fg-soft transition-colors",
-        "bg-fg/10 hover:bg-fg/20",
+        "bg-fg/10 hover:bg-fg/15",
         className,
       )}
     >

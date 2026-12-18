@@ -28,17 +28,16 @@ How each control looks and which one to pick. The Judgement every control answer
 
 | Variant | Look | Use for |
 |---|---|---|
-| `icon` | No fill | The default, delete included (red only on its confirm). `sm`: a button that plays one sentence; the shadowing hint's speaker, microphone and ear; a saved card's and a note card's three; the Records picker's month arrows |
+| `icon` | No fill | The default, delete included (red only on its confirm). `sm`: a button that plays one sentence; the shadowing hint's speaker, microphone and ear; a saved card's and a note card's three; the Records picker's month arrows; the goal popover's Edit; search's group folds and Clear recent searches |
 | `icon-muted` | `fg-muted` | Only a ✕ or fold that is never unpressable, and never beside `fg-muted` text (it reads as part of it) |
 | `icon-solid` | White disc, dark glyph | The transport's play, the note window's send. `sm`: the `ArrowUp` send inside the mentor panel's, mentor dialog's and note bar's boxes |
-| `icon-chip` | A 36px `bg-scrim/30` blurred disc; the disc is the button, never a pseudo-element | A button floating over content. `sm`: the same at 28px |
-| `glass` | The `glass` material | Every back button, search's ✕. `sm`: only the mentor panel's widen button |
+| `glass` | The `glass` material | Every page back link (`BackLink`), search's ✕; the mentor panel's and expression dialog's in-surface Back is `icon`. `sm`: only the mentor panel's widen button |
 | `launcher` | `glass`, 52px (56px in the phone bar), 26px glyph | Only the mentor panel's corner button |
 
 - **Glyphs are lucide at stroke width 1.5** (set by `LucideProvider`; pass `strokeWidth` to differ) **and 20px**. Set another size with `size-*` on the icon (no `!`); a glyph outside a `Button` always states its `size-*`. Never 24px or larger, except the `launcher` (26px), the mentor's face over a `PageState` (32px) and the play button of the sentence drawer, the mentor dialog and a review question (24px, beside `caption` and `sentence` text).
 - **Pressable is white; unpressable is the same at 40%.** Never dim to mean "secondary", never brighten what cannot be pressed. `disabled` also blocks the pointer; use `aria-disabled` or `data-disabled` to dim a control that must keep focus and its `pointerdown` (the mentor's send).
 - **An icon button does an action (save, play); its glyph, filled or swapped, shows that the action is done** (a saved expression's filled `Bookmark`), never a round fill behind it. **A setting that stays on or off (Notifications) is a switch**, never an icon button.
-- **Playing one sentence is `icon` `sm` with `CirclePlay` / `CirclePause`**; the bare `Play` / `Pause` triangle is only for a filled button.
+- **Playing one sentence is `icon` `sm` with `CirclePlay` / `CirclePause`**; the bare `Play` / `Pause` triangle is only for a filled button, and for stopping your own recording (`Ear` ↔ `Pause`).
 - **Buttons draw no focus outline.**
 - **Exceptions:**
   - The caption tail's drawer button rests at its line's brightness (`fg-soft` current, `fg-faint` otherwise).
@@ -46,7 +45,7 @@ How each control looks and which one to pick. The Judgement every control answer
   - A shadowing result's dim words are `text` `inline` buttons at `text-fg-faint` with a dotted underline.
   - The toast's close is 32px, pinned to the first line.
   - The goal popover's title is its help trigger: `Your goal` and a 12px `CircleQuestionMark`, 24px tall, in the title's `label` `fg-muted`.
-  - The pills draw their own tabs (the active one on a flat `bg-scrim/30`) and the phone bar's round button; the header capsule draws search and the account (36px, 20px glyphs, 12px apart) and Records' ‹ › (32px).
+  - The pills draw their own tabs (the active one on a flat `bg-scrim/30`) and the phone bar's round button; the header capsule draws search and the account (36px, 20px glyphs, 8px apart) and Records' ‹ › (32px).
 - **Not buttons**: segmented controls, Records' tabs, expression and neighbour chips, a `FoldCard`'s heading row, grid cells, the Records date button, menu items.
 
 **Switches** (`src/components/ui/switch.tsx`)
@@ -55,7 +54,7 @@ How each control looks and which one to pick. The Judgement every control answer
 
 **Dialogs**
 
-- **A dialog is `min(72rem, 100vw−3rem)` wide and 24px off the screen's bottom from `md` up, and full screen below** (the mentor dialog, the expression dialog); a new dialog never picks its own width. Search and the mentor panel are not dialogs and keep theirs.
+- **A dialog is `min(72rem, 100vw−3rem)` wide and 24px off the screen's bottom from `md` up, and full screen below** (the mentor dialog, the expression dialog); a new dialog never picks its own width. Search, the mentor panel and the note share preview are not dialogs and keep theirs.
 
 **Chips** (a `rounded-full` pill that is pressed or read as one item: an expression, a filter, a tag, a count)
 
@@ -67,6 +66,7 @@ How each control looks and which one to pick. The Judgement every control answer
 | A cover | `bg-fg/20` | `bg-fg/30` | `ListenPill` on an Episodes card |
 | `panel`, or `bg-scrim/30` on `panel` (inside a dialog) | `bg-raised` | `bg-fg/15` | the expression dialog's neighbour chips, the mentor panel's quick questions |
 
+- **The table is for pressable chips.** A label that is never pressed (`ResultChip` in the mentor panel's practice results) is `bg-fg/10`, its "other" `bg-fg/5`.
 - **Never `bg-raised` on the page or on a card on the page**: it sits within 10 levels of them and disappears.
 - **A chip that marks what is open or picked is `bg-highlight text-on-highlight`** on any container.
 - **A new container gets its row in this table before a chip goes on it.**
@@ -95,4 +95,4 @@ How each control looks and which one to pick. The Judgement every control answer
 
 **The transport controls**
 
-- **Previous / next dim only at the ends** (`disabled`); every other transport control rests white, except while selecting lines for a note, when everything but ✕, `PencilSparkles` and `Bookmark` is hidden in place (`invisible`).
+- **Previous / next dim only at the ends** (`disabled`); every other transport control rests white, except Select lines (`ListChecks`), dimmed while notes are unreachable; while selecting lines for a note everything but ✕, `PencilSparkles` and `Bookmark` is hidden in place (`invisible`).

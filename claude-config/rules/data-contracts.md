@@ -19,10 +19,10 @@ paths:
 
 **`index.json` (per episode)** — `slug` / `name` / `url` / `description` / `imageURL` / `audioURL` / `sourceAudioURL` / `sourceImageURL` / `durationSeconds` / `whisperPrompt`.
 
-- **`audioURL` is required, has no fallback, and is never hand-edited.** `push-audio.mjs`, `retrim.mjs` and `align.mjs` write it, and only after the object is verified present. It is an absolute R2 URL, `R2_PUBLIC_BASE` + `audioKey(slug, md5)`: every version of the audio gets a new key, never the old one overwritten. Episodes uploaded before that keep `index.mp3`, so scripts find the object from `audioURL`, never from the slug.
+- **`audioURL` is required, has no fallback, and is never hand-edited.** `push-audio.mjs`, `retrim.mjs` and `align.mjs` write it, and only after the object is verified present. It is an absolute R2 URL, `R2_PUBLIC_BASE` + `audioKey(slug, md5)`: every version of the audio gets a new key, never the old one overwritten. Scripts find the object from `audioURL`, never from the slug.
 - `imageURL` is a relative path into `public/`.
 - `sourceImageURL` and `sourceAudioURL` are **provenance only — never render or play from either.**
-- `whisperPrompt` is the exact prompt the transcript was decoded under, built by `scripts/lib/whisper-prompt.mjs`. It is a decoding input, not a label; never edit it. The four oldest episodes have none.
+- `whisperPrompt` is the exact prompt the transcript was decoded under, built by `scripts/lib/whisper-prompt.mjs`. It is a decoding input, not a label; never edit it.
 - `whisperRestarts`, present only when ingest restarted a decode that ran away: the seconds on the delivered timeline whisper restarted at (`-ot`). With `whisperPrompt` it is what re-derives `index.source.vtt`; never edit it.
 
 Ad-trimmed episodes add:
@@ -80,8 +80,8 @@ Convert with `shiftSeconds` / `keepRanges` in `scripts/lib/ad-cuts.mjs`.
 | `index.untrimmed.mp3` | The audio before a sponsor read was cut, kept on this machine only (gitignored) for undoing a wrong cut; once the old R2 key is deleted, the only original |
 | `index.jpg` | Cover art, 600×600, committed |
 | `index.csv` | Sentence-level captions |
-| `index.zh.json` | Translations into the learner's language (`zh` is `shared/settings.json`'s `language`), **keyed by the English sentence**, plus `glossary` (term → fixed rendering; only `--force` regenerates it). Optional |
-| `index.zh.partial.json` | `translate.mjs`' crash-recovery sidecar. Gitignored, transient, the only per-episode file allowed to be incomplete |
+| `index.<language>.json` | Translations into the learner's language (`TRANSLATION_FILE`; `index.zh.json` when `shared/settings.json`'s `language` is `zh`), **keyed by the English sentence**, plus `glossary` (term → fixed rendering; only `--force` regenerates it). Optional |
+| `index.<language>.partial.json` | `translate.mjs`' crash-recovery sidecar for the translation file. Gitignored, transient, the only per-episode file allowed to be incomplete |
 | `index.words.json` | Word-level timestamps, **keyed by the English sentence**. Optional and partial by design |
 | `index.source.vtt` | Raw transcript, kept so sentences can be re-split without whisper. After a restart, whisper's outputs joined at each `whisperRestarts` point |
 | `index.json` | Per-episode metadata |

@@ -18,7 +18,6 @@ const buttonVariants = cva(
         text: "text-fg",
         chip: "min-h-8 bg-raised px-3 py-1 text-left text-meta whitespace-normal text-fg hover:bg-fg/15",
         "icon-solid": "size-11 bg-fg text-on-fg",
-        "icon-chip": "size-9 bg-scrim/30 text-fg backdrop-blur-sm hover:bg-scrim/50",
         icon: "size-11 text-fg",
         "icon-muted": "size-11 text-fg-muted",
         glass: "size-11 glass text-fg",
@@ -37,7 +36,6 @@ const buttonVariants = cva(
       { variant: TEXTUAL, size: "md", className: "h-10 px-4 text-meta" },
       { variant: TEXTUAL, size: "lg", className: "h-12 px-5 text-meta" },
       { variant: "text", size: "inline", className: "inline rounded-none text-left font-normal whitespace-normal" },
-      { variant: "icon-chip", size: "sm", className: "size-7" },
       { variant: ["glass", "icon-solid", "icon", "icon-muted"], size: "sm", className: "size-9" },
     ],
     defaultVariants: {

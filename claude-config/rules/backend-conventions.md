@@ -13,7 +13,9 @@ paths:
   - "scripts/lib/migrate.mjs"
   - "scripts/lib/schema-diff.mjs"
   - "scripts/delete-account.mjs"
-  - "src/lib/accounts-db.ts"
+  - "src/lib/*-db.ts"
+  - "src/lib/{lan-sign-in,set-up,not-set-up,mentor-stream,auth-config,model-fuse}.ts"
+  - "scripts/mentor/**"
   - "scripts/check-units.mjs"
   - "shared/selection.ts"
 ---

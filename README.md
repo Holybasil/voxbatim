@@ -249,7 +249,7 @@ This is how I use it: full screen, like an app, and the only way to get notifica
 
 A browser gives a page the microphone only over https, so shadowing needs this:
 
-1. `scutil --get LocalHostName` prints your Mac's name, say `my-mac`. Put `my-mac.local` in `NEXT_PUBLIC_DEV_LAN_HOST`.
+1. `scutil --get LocalHostName` prints your Mac's name, say `my-mac`. In `.env.local`, set `NEXT_PUBLIC_DEV_LAN_HOST=my-mac.local`.
 2. Make a certificate for it:
 
    ```bash
@@ -258,14 +258,14 @@ A browser gives a page the microphone only over https, so shadowing needs this:
    mkcert -key-file ~/.config/voxbatim-dev-cert/key.pem -cert-file ~/.config/voxbatim-dev-cert/cert.pem my-mac.local localhost
    ```
 
-3. Send `rootCA.pem`, in the folder `mkcert -CAROOT` prints, to the iPad. Install it, then turn it on in Settings > General > About > Certificate Trust Settings.
-4. Start the site with the certificate and open `https://my-mac.local:3001` on the iPad:
+3. AirDrop `rootCA.pem`, in the folder `mkcert -CAROOT` prints, to the iPad (never `rootCA-key.pem` beside it). Install it in Settings > General > VPN & Device Management, then turn on full trust for it in Settings > General > About > Certificate Trust Settings.
+4. Stop any `pnpm dev` already running: started without these flags, it serves a certificate for `localhost` only. Start the site with the certificate, then open `https://my-mac.local:3001` on an iPad on the same Wi-Fi:
 
    ```bash
    pnpm dev --experimental-https --experimental-https-key ~/.config/voxbatim-dev-cert/key.pem --experimental-https-cert ~/.config/voxbatim-dev-cert/cert.pem
    ```
 
-Google cannot sign you in at that address. `DEV_LAN_SIGN_IN=1` signs it in as the account you last used at `localhost:3001`, and so does it for anyone else on your network.
+Google cannot sign you in at that address. `DEV_LAN_SIGN_IN=1` in `.env.local` signs it in as the account you last used at `localhost:3001`, and so does it for anyone else on your network.
 
 </details>
 

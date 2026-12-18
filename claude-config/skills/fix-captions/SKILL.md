@@ -134,10 +134,9 @@ Rewrite `REPORT` with `Status: done`. Include:
 git cat-file -e HEAD:public/podcast-folder/<slug>/index.csv
 ```
 
-- **It exists:** the episode is in production. Ask on the phone whether to commit, listing the
-  changes. Commit only that episode's `index.csv`, `index.zh.json` and `index.words.json`, as
-  `fix(captions): <n> words whisper misheard in <name>`, and push it once they
-  agree: Vercel deploys the push.
+- **It exists:** the episode is in production. Commit only that episode's `index.csv`,
+  `index.zh.json` and `index.words.json`, as `fix(captions): <n> words whisper misheard in <name>`,
+  and push without asking: Vercel deploys the push.
 - **It does not:** it is tonight's new episode, still waiting for its own commit. Ask nothing; the
   report says the corrections are local and go in with the episode.
 

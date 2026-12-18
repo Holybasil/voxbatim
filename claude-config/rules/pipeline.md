@@ -21,12 +21,12 @@ Each script documents its flags in its header. **On an episode already committed
 | `retime.mjs` | Move caption boundaries onto those word times. Timestamps only. **Run after `words.mjs`** |
 | `retext.mjs` | Correct a misheard word in one line. Text only. Dry run unless `--apply`; needs `--env-file=.env.local` |
 | `resplit.mjs` | Re-split captions under the current splitting rule. Never changes text. Dry run unless `--apply`; `--check-units` needs `--env-file=.env.local` |
-| `translate.mjs` | Translate what is missing into `index.zh.json` |
-| `routine/night-usage.mjs` | Tokens one evening session used, how long it ran and how long it waited for an answer. `<session-id>` is in that night's `session.txt`. Read-only |
+| `translate.mjs` | Translate what is missing into `index.<language>.json` (`TRANSLATION_FILE`; `index.zh.json` when `language` is `zh`) |
+| `routine/night-usage.mjs` | Tokens one evening session used, how long it ran and how long it waited for an answer. `<session-id>` is in `routine/new-episode/<night>/session.txt` (written by `new-episode.sh`). Read-only |
 | `check-units.mjs` | Verify every saved expression, and every review answer, analysis and follow-up tied to a line, still points at one; list notes whose lines are gone without failing on them. Read-only |
 | `export-db.mjs` | `--json` copies every table readers made to stdout. Read-only; the only export of the database |
-| `enrich.mjs` | Analyse saved expressions that have no analysis yet, through `claude -p`, so saves made without `ANT_KEY` get theirs. `--dry-run --out <dir>` writes a report; `--apply --confirm <rows>` writes exactly what the report proposes, after the user approves it; needs `--env-file=.env.local` |
-| `relink.mjs` | Find the relations between all saved expressions again, through `claude -p` (generate, then review). `--dry-run --out <dir>` writes a report; `--apply --confirm <rows>` backs up with `export-db.mjs`, deletes only the old relations the report names and writes the rest after the user approves it. Later saves are linked each night by `scripts/mentor/daily.mjs`; needs `--env-file=.env.local` |
+| `enrich.mjs` | Analyse saved expressions that have no analysis yet, through `claude -p`, so saves made without `ANT_KEY` get theirs. `--dry-run --out <dir>` writes a report; `--apply --confirm <rows>` writes exactly what the report proposes, only after the person running it has read and approved the report (ask first); needs `--env-file=.env.local` |
+| `relink.mjs` | Find the relations between all saved expressions again, through `claude -p` (generate, then review). `--dry-run --out <dir>` writes a report; `--apply --confirm <rows>` backs up with `export-db.mjs`, deletes only the old relations the report names and writes the rest, only after the person running it has read and approved the report (ask first). Later saves are linked each night by `scripts/mentor/daily.mjs`; needs `--env-file=.env.local` |
 | `spot-check.mjs` | ~20 caption lines worth checking by ear |
 | `caption-check.mjs` | Compare captions with YouTube's and Apple's recognition (the `fix-captions` skill) |
 | `push-audio.mjs` / `pull-audio.mjs` | Upload audio to R2 and write `audioURL` / fetch what `audioURL` names after a fresh clone or to roll back |
@@ -59,7 +59,7 @@ Each script documents its flags in its header. **On an episode already committed
 - **A sentence is one caption line, however long.** The only forced break is 600 characters / 45 seconds. **A period followed by a lowercase word does not end a sentence** (`endsSentence` in `scripts/lib/vtt-to-sentences.mjs`).
 - `vtt-to-sentences.mjs` stays pure — no network, no filesystem. Never interpolate time across a gap between cues. Iterate on splitting rules offline against `index.source.vtt`; do not re-run whisper.
 - **Re-split a shipped episode only with `resplit.mjs`, which works from `index.csv`, never from `index.source.vtt`** — re-deriving from the VTT loses words that sat inside `adCuts` or the edge trim. Joining the new lines must reproduce the old ones byte for byte.
-- **Correct a misheard word only with `retext.mjs`, never by hand.** A caption's text is the key to `index.zh.json`, `index.words.json` and `units.sentence_text` at once; `retext.mjs` moves the first two and reports the third, and warns about notes (`knowledge_notes`) whose lines it would lose. Keep the translation unless it followed the misheard word (`--drop-translation`).
+- **Correct a misheard word only with `retext.mjs`, never by hand.** A caption's text is the key to the translation file, `index.words.json` and `units.sentence_text` at once; `retext.mjs` moves the first two and reports the third, and warns about notes (`knowledge_notes`) whose lines it would lose. Keep the translation unless it followed the misheard word (`--drop-translation`).
 - **Re-split with `--check-units`, then confirm with `check-units.mjs` while the re-split is still undoable.** An orphaned saved expression is silent everywhere, and no test in this repository can catch it. **Neither check repairs anything** — an orphan's new home is a candidate for a human to confirm. `--check-units` never becomes fatal, because the pipeline must run with Neon unreachable; `check-units.mjs` never writes.
 
 ## Aligning captions to audio (`align.mjs`)
@@ -70,6 +70,6 @@ Each script documents its flags in its header. **On an episode already committed
 
 ## Translations (`translate.mjs`)
 
-- `index.zh.json` is keyed by the **English sentence text, never by line number**, and written all-or-nothing.
+- The translation file is keyed by the **English sentence text, never by line number**, and written all-or-nothing.
 - `episode-data.test.mjs` goes red when sentences are re-split; that is the design. Re-run `translate.mjs`, which translates only the difference.
 - Translate after `retext.mjs` has corrected the captions, never before.
