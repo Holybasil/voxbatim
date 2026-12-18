@@ -256,7 +256,7 @@ describe("defaultTarget", () => {
   })
 
   it("otherwise opens today", () => {
-    expect(defaultTarget(calendar(), TODAY)).toEqual({ kind: "day", day: TODAY })
+    expect(defaultTarget(calendar(), TODAY, new Date(2026, 10, 24, 12, 0))).toEqual({ kind: "day", day: TODAY })
   })
 
   it("opens nothing while there is no past day or week to go back to", () => {

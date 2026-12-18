@@ -1,8 +1,9 @@
 "use client"
 
 import { Menu } from "@base-ui/react/menu"
-import { Bell, BellOff, BellRing, LoaderCircle } from "lucide-react"
+import { Bell, LoaderCircle } from "lucide-react"
 
+import { SwitchVisual } from "@/components/ui/switch"
 import type { Me } from "@/lib/me"
 import { pushMenu } from "@/lib/push-state"
 import { turnOff, turnOn } from "@/lib/push-sync"
@@ -25,18 +26,19 @@ const NotificationsItem = ({ me }: { me: Me }) => {
       <Menu.Item
         disabled
         label="Notifications"
-        className="flex cursor-default items-center gap-3 border-b border-fg/10 px-4 py-3 text-meta outline-hidden select-none"
+        className="cursor-default border-b border-fg/10 px-4 py-3 text-meta outline-hidden select-none"
       >
-        <BellOff aria-hidden="true" className="size-4 shrink-0 opacity-40"></BellOff>
-        <span className="min-w-0 flex-1">
-          <span className="block opacity-40">Notifications</span>
-          <span className="block text-fg-muted">Settings › Notifications › Voxbatim</span>
+        <span className="flex items-center gap-3">
+          <span className="min-w-0 flex-1 opacity-40">Notifications</span>
+          <SwitchVisual checked={false} className="opacity-40">
+            <Bell className="size-3"></Bell>
+          </SwitchVisual>
         </span>
+        <span className="block text-fg-muted">Settings › Notifications › Voxbatim</span>
       </Menu.Item>
     )
   }
 
-  const Glyph = menu.on ? BellRing : Bell
   return (
     <Menu.CheckboxItem
       checked={menu.on}
@@ -45,14 +47,12 @@ const NotificationsItem = ({ me }: { me: Me }) => {
         if (device.busy) return
         void (menu.on ? turnOff() : turnOn(me.sub))
       }}
-      className="flex h-11 cursor-default items-center gap-3 px-4 text-meta outline-hidden select-none data-highlighted:bg-fg/10"
+      className="flex h-11 cursor-default items-center gap-3 px-4 text-meta outline-hidden select-none"
     >
-      {device.busy ? (
-        <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin"></LoaderCircle>
-      ) : (
-        <Glyph aria-hidden="true" className="size-4 shrink-0"></Glyph>
-      )}
-      Notifications
+      <span className="min-w-0 flex-1">Notifications</span>
+      <SwitchVisual checked={menu.on}>
+        {device.busy ? <LoaderCircle className="size-3 animate-spin"></LoaderCircle> : <Bell className="size-3"></Bell>}
+      </SwitchVisual>
     </Menu.CheckboxItem>
   )
 }

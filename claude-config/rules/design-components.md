@@ -37,7 +37,7 @@ How each control looks and which one to pick. The Judgement every control answer
 
 - **Glyphs are lucide at stroke width 1.5** (set by `LucideProvider`; pass `strokeWidth` to differ) **and 20px**. Set another size with `size-*` on the icon (no `!`); a glyph outside a `Button` always states its `size-*`. Never 24px or larger, except the `launcher` (26px), the mentor's face over a `PageState` (32px) and the play button of the sentence drawer, the mentor dialog and a review question (24px, beside `caption` and `sentence` text).
 - **Pressable is white; unpressable is the same at 40%.** Never dim to mean "secondary", never brighten what cannot be pressed. `disabled` also blocks the pointer; use `aria-disabled` or `data-disabled` to dim a control that must keep focus and its `pointerdown` (the mentor's send).
-- **Show a toggle's state by its glyph** (filled or swapped), never by a disc; a switch is the one exception.
+- **An icon button does an action (save, play); its glyph, filled or swapped, shows that the action is done** (a saved expression's filled `Bookmark`), never a round fill behind it. **A setting that stays on or off (Notifications) is a switch**, never an icon button.
 - **Playing one sentence is `icon` `sm` with `CirclePlay` / `CirclePause`**; the bare `Play` / `Pause` triangle is only for a filled button.
 - **Buttons draw no focus outline.**
 - **Exceptions:**
@@ -51,7 +51,7 @@ How each control looks and which one to pick. The Judgement every control answer
 
 **Switches** (`src/components/ui/switch.tsx`)
 
-- **A switch is a 44×24 track with a 20px disc carrying a 12px glyph that says what it switches, no text**: off `bg-fg/15` with a white disc, on `bg-fg` with an `on-fg` disc slid right. Its hit area is 32px tall, the height of the `sm` button above it. Only a mentor card's Diff.
+- **A switch is a 44×24 track with a 20px disc carrying a 12px glyph that says what it switches, no text**: off `bg-fg/15` with a white disc, on `bg-fg` with an `on-fg` disc slid right. Its hit area is 32px tall, the height of the `sm` button above it. A mentor card's Diff, and the account menu's Notifications, where it is only drawn (`SwitchVisual`) and the 44px menu row takes the press.
 
 **Dialogs**
 
