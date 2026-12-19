@@ -105,7 +105,7 @@ describe("spokenWordCount", () => {
 })
 
 describe("isWordTimings", () => {
-  it("accepts the shape scripts/words.mjs writes", () => {
+  it("accepts the shape scripts/words.ts writes", () => {
     expect(isWordTimings({ whisperModel: "large v3", words: { "A line.": [0, 200] } })).toBe(true)
     expect(isWordTimings({ words: {} })).toBe(true)
     expect(isWordTimings({ words: {}, repeats: { "Yeah.": [[0], null, [0]] } })).toBe(true)

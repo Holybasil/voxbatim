@@ -50,7 +50,7 @@ fi
 
 mkdir -p "$NIGHT"
 if [[ "${1:-}" != "--probe" ]]; then
-  node scripts/routine/prune-routine.mjs || print -u2 -- "routine/ cleanup failed; the night goes on"
+  node scripts/routine/prune-routine.ts || print -u2 -- "routine/ cleanup failed; the night goes on"
   print -r -- "$SID" > "$NIGHT/session.txt"
   print -r -- "→ $NIGHT/" > routine/latest.md
 fi

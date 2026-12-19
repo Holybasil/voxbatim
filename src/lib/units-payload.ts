@@ -8,7 +8,7 @@
  *
  * **All or nothing.** One bad unit rejects the whole request. A partial write during the first-pull
  * merge would leave a device believing it had synced, with no record of what was dropped — the same
- * rule `translate.mjs` follows for the same reason.
+ * rule `translate.ts` follows for the same reason.
  */
 import { lemmaKey } from "../../shared/lemma-key.ts"
 import { type UnitKind, deriveKind, isWithinSentence, normalizeSelectedText } from "../../shared/selection.ts"

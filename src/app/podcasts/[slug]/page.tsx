@@ -66,7 +66,7 @@ const PodcastPage = async (props: { params: Params }) => {
    * Translations are optional. An episode with no index.zh.json is untranslated, not broken, so a
    * missing file must never take the page down — ENOENT lands in the catch and renders English-only.
    *
-   * Keyed by the English sentence, so a line added or reworded since the last translate.mjs run
+   * Keyed by the English sentence, so a line added or reworded since the last translate.ts run
    * simply has no entry and renders English-only too.
    */
   const translations: Record<string, string> = await readEpisodeFile(slug, TRANSLATION_FILE)

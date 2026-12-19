@@ -55,7 +55,7 @@ Voxbatim is a personal space for listening, reading, remembering and practicing.
 
 **Typography**
 
-- **Every size is a role with one size and line height everywhere, and the weight the table gives.** Line height comes with the token; never `leading-*`, `tracking-*` or `text-X/N` beside it. `pnpm lint` rejects them and arbitrary sizes, except the letter spacing listed in `TRACKING` in `scripts/check-design-tokens.mjs` (the mentor's uppercase headings).
+- **Every size is a role with one size and line height everywhere, and the weight the table gives.** Line height comes with the token; never `leading-*`, `tracking-*` or `text-X/N` beside it. `pnpm lint` rejects them and arbitrary sizes, except the letter spacing listed in `TRACKING` in `scripts/check-design-tokens.ts` (the mentor's uppercase headings).
 
 | Token | iPad (≥ `md`) | Phone | Role (weight) |
 |---|---|---|---|
@@ -77,7 +77,7 @@ Voxbatim is a personal space for listening, reading, remembering and practicing.
 
 **Spacing**
 
-- **Spacing between elements uses seven steps: 4 / 8 / 12 / 16 / 24 / 32 / 48px** (Tailwind `1 2 3 4 6 8 12`) for padding, margin, `gap` and `space-*`. `pnpm lint` rejects any other value. A value derived from a size rather than chosen as a gap (a 44px control, a text line, the corner button's width) goes in `DERIVED_SPACING` in `scripts/check-design-tokens.mjs`; negative margins and positioning are not checked.
+- **Spacing between elements uses seven steps: 4 / 8 / 12 / 16 / 24 / 32 / 48px** (Tailwind `1 2 3 4 6 8 12`) for padding, margin, `gap` and `space-*`. `pnpm lint` rejects any other value. A value derived from a size rather than chosen as a gap (a 44px control, a text line, the corner button's width) goes in `DERIVED_SPACING` in `scripts/check-design-tokens.ts`; negative margins and positioning are not checked.
 
 **Corners**
 

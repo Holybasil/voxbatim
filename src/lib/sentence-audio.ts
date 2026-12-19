@@ -8,7 +8,7 @@
  * Pure on purpose: the fetching lives in `episode-assets.ts`, so the lookup itself stays testable.
  *
  * The word "cue" is deliberately absent. In this repository a cue is a segment of a VTT file and
- * explicitly *not* a sentence — `vtt-to-sentences.mjs` exists to turn the former into the latter.
+ * explicitly *not* a sentence — `vtt-to-sentences.ts` exists to turn the former into the latter.
  * What plays here is a sentence.
  */
 import { transToSeconds } from "@/utils"

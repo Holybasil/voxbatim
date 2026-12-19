@@ -183,7 +183,7 @@ pnpm dev                           # http://localhost:3001
 If you set up Neon, create its tables once:
 
 ```bash
-node --env-file=.env.local scripts/db-migrate.mjs
+node --env-file=.env.local scripts/db-migrate.ts
 ```
 
 The site runs at `localhost:3001`, and Google signs you in only there. Keep port 3001 if you can: Google sign-in, the scripts and the tests all expect it. To use another, ask your AI to change it everywhere, and use that port in the Google step.
@@ -201,7 +201,7 @@ Saying "Add this episode" with the link works too. It downloads the audio, trans
 
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) writes the captions on your Mac. Now and then it hears a word as another that sounds alike. So every new episode is compared with two other speech recognizers:
 
-- **Apple Podcasts' own transcript**, fetched by [a script](scripts/apple-transcript.mjs).
+- **Apple Podcasts' own transcript**, fetched by [a script](scripts/apple-transcript.ts).
 - **YouTube's automatic captions**, when the episode is on YouTube too. [yt-dlp](https://github.com/yt-dlp/yt-dlp) fetches them. Without it, only Apple's transcript is compared.
 
 Claude reads every line in context, with what YouTube and Apple heard wherever they differ. It corrects misheard words and the spelling of names. Where YouTube and Apple both heard the same other words, it takes their reading, unless that makes no sense there. Then words whisper dropped are put back: where Apple heard words, whisper wrote nothing and the audio is not silent. Only then is the episode translated.
@@ -210,7 +210,7 @@ To check an episode that is already live, ask your AI to fix its captions. Then 
 
 </details>
 
-**Apple's transcript.** [The script](scripts/apple-transcript.mjs) that fetches it uses private macOS frameworks and not a public API, so it may break with any update. Apple's [terms](https://www.apple.com/legal/internet-services/itunes/us/terms.html) cover Apple Podcasts and do not allow copying its content with automated tools, so you use it at your own risk. To go without it, ask your AI to take that step out. Without it an episode can still be added, but no sponsor read is cut, and words whisper dropped are not put back. If Claude Code says its helper did not compile, your Xcode is older than macOS: update it, or run `xcode-select --install`.
+**Apple's transcript.** [The script](scripts/apple-transcript.ts) that fetches it uses private macOS frameworks and not a public API, so it may break with any update. Apple's [terms](https://www.apple.com/legal/internet-services/itunes/us/terms.html) cover Apple Podcasts and do not allow copying its content with automated tools, so you use it at your own risk. To go without it, ask your AI to take that step out. Without it an episode can still be added, but no sponsor read is cut, and words whisper dropped are not put back. If Claude Code says its helper did not compile, your Xcode is older than macOS: update it, or run `xcode-select --install`.
 
 **Keep your copy private.** Captions, translations and covers belong to the shows you listen to, so put a copy that holds episodes in a private repository. That does not make your site private: anyone who has its address can read the captions and play the audio without signing in. Only what you save is behind sign-in. The site asks search engines not to list it, so keep the address to yourself.
 
@@ -282,7 +282,7 @@ You can change these at any time:
 | **The shows to pick from** | [`.claude/routine/shows.json`](.claude/routine/shows.json). These are mine. | Only those evening offers. Any other show still works by its link. |
 | **Who can sign in** | `AUTH_ALLOWED_EMAILS` | Everyone on the list uses your API key and, if you [run the AI mentor every night](#6-run-the-ai-mentor-automatically-every-night), your Claude subscription. A subscription is [for your own use](https://code.claude.com/docs/en/legal-and-compliance), so if the nightly job is on, list only your own accounts. Take someone off and they are signed out; what they saved stays. |
 | **How to sign in** | Ask your AI. I use Google; GitHub, X or anything else works too. | Change it before you save much: a new way to sign in starts an empty account. |
-| **Which AI it runs on** | Ask your AI. The scripts and the nightly job run Claude Code, through [`claude-cli.mjs`](scripts/lib/claude-cli.mjs); the AI mentor on the site calls the Claude API, in [`mentor-model.ts`](src/lib/mentor-model.ts). | As it is, it runs only on Claude, and I have tested the prompts only there. |
+| **Which AI it runs on** | Ask your AI. The scripts and the nightly job run Claude Code, through [`claude-cli.ts`](scripts/lib/claude-cli.ts); the AI mentor on the site calls the Claude API, in [`mentor-model.ts`](src/lib/mentor-model.ts). | As it is, it runs only on Claude, and I have tested the prompts only there. |
 
 The rules live in `claude-config/` because Claude Code [protects `.claude/`](https://code.claude.com/docs/en/permission-modes#protected-paths): it asks you before every write there, or in auto mode has a classifier decide. `.claude/` already links to each file; when your AI adds one, it adds the link.
 
@@ -306,7 +306,7 @@ The Claude desktop app can run a prompt by itself at a set time every day: a [sc
 
 ### How the three are picked
 
-[`candidates.mjs`](scripts/routine/candidates.mjs) lists recent episodes of my [shows](.claude/routine/shows.json). It drops what I already have, the show of my latest episode, anything older than 60 days, anything outside 20 to 120 minutes, and anything offered on three nights that I never picked. The session picks three of the rest by my own `context.md`. These are its points:
+[`candidates.ts`](scripts/routine/candidates.ts) lists recent episodes of my [shows](.claude/routine/shows.json). It drops what I already have, the show of my latest episode, anything older than 60 days, anything outside 20 to 120 minutes, and anything offered on three nights that I never picked. The session picks three of the rest by my own `context.md`. These are its points:
 
 - **Topics close to my goals**: AI and building software, product thinking, how people experience software. Best of all where they meet: engineers who think about product.
 - **Clear, natural conversation at a moderate pace**, good for shadowing. No crosstalk, music-heavy shows or scripted narration.
@@ -314,7 +314,7 @@ The Claude desktop app can run a prompt by itself at a set time every day: a [sc
 - **The shorter of two that fit equally well.** Adding an episode costs time and tokens by its length, and I only shadow 3 to 5 minutes of it.
 - **At least two of the three from my core shows**, the ones marked `core` in shows.json.
 
-An episode I never want to see again goes into [`declined.json`](.claude/routine/declined.json), and candidates.mjs never offers it again. An entry looks like this, with a made-up show:
+An episode I never want to see again goes into [`declined.json`](.claude/routine/declined.json), and candidates.ts never offers it again. An entry looks like this, with a made-up show:
 
 ```json
 { "trackId": "1000000000001", "show": "Example Show", "title": "Episode 1: An example title", "declinedAt": "2026-11-23" }

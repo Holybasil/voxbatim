@@ -24,7 +24,7 @@ export const runtime = "nodejs"
 export const maxDuration = 60
 
 /*
- * The conflict target must match `units_dedupe` in `scripts/lib/schema.mjs` exactly — Postgres
+ * The conflict target must match `units_dedupe` in `scripts/lib/schema.ts` exactly — Postgres
  * infers the index from this expression list, and a mismatch is not a silent wrong answer but an
  * outright error ("no unique or exclusion constraint matching the ON CONFLICT specification"), which
  * the curl round-trip below catches on the first duplicate save.

@@ -7,12 +7,12 @@ paths:
   - "src/lib/warm-copy.ts"
   - "shared/review.ts"
   - "scripts/mentor/**"
-  - "scripts/lib/review-plan.mjs"
+  - "scripts/lib/review-plan.ts"
 ---
 
 **Review (`/review`, `lib/review-session.ts`, `lib/review-store.ts`, `lib/review-sync.ts`, `lib/cloze.ts`)**
 
-- **The day's questions are planned nightly by `scripts/mentor/daily.mjs` for every account, stored as a `daily_plan` row in `mentor_notes`** (`scripts/lib/review-plan.mjs`): every card due before the day ends, overdue first, then up to 10 never-reviewed expressions (none when over 30 review-state cards are due), capped at 25, the rest carried over; cards saved during the day wait for the next night; with nothing due and nothing answered that day, five cards brought forward (`limit: null`). A mature card's sentence is an unanswered mentor sentence copied to the day's id, or one written then.
+- **The day's questions are planned nightly by `scripts/mentor/daily.ts` for every account, stored as a `daily_plan` row in `mentor_notes`** (`scripts/lib/review-plan.ts`): every card due before the day ends, overdue first, then up to 10 never-reviewed expressions (none when over 30 review-state cards are due), capped at 25, the rest carried over; cards saved during the day wait for the next night; with nothing due and nothing answered that day, five cards brought forward (`limit: null`). A mature card's sentence is an unanswered mentor sentence copied to the day's id, or one written then.
 - **`POST /api/review/today` reads that plan minus what was answered today** (`readToday` in `lib/review-db.ts`, `remainingPlan` in `lib/review-remaining.ts`): cards paused or removed since drop out, a translation graded but not submitted comes first, a card answered today returns as a repeat only while in learning and due before the day ends. **The page never plans on the spot**: with no plan for the day it says the questions are still being prepared (`reviewPreparing` in `lib/warm-copy.ts`), promising no time. The `today` query is keyed by the local day and never persisted; **once it has questions it is never asked again (`staleTime: Infinity`); while preparing it is asked again on return to the front and when the status query reports the day planned.** Next never fetches the next question.
 - **Inside the day, repeats, Skip for now, the 25-question cap and the end are computed on the client by the pure `review-session.ts`.** A card gone to (re)learning returns as a repeat once due. **The question on screen is held (`held`) until answered or skipped**; a repeat falling due never replaces it.
 - **The end page and the no-cards-due state offer Practice (`primary`, only with an unfinished practice item this week; `startPracticeFromRecords`) and Go to listen, all `md`.** The end page's summary card is titled `You’ve done all!`. No extra round.

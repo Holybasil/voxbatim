@@ -282,7 +282,7 @@ const ReviewSession = () => {
               <p className="text-body font-medium text-fg">{current.card.lemmaDisplay}</p>
               <Note>
                 This sentence isn&rsquo;t in the captions any more — the saved expression didn&rsquo;t follow a caption
-                fix. It needs repairing with check-units.mjs; review skips it for now.
+                fix. It needs repairing with check-units.ts; review skips it for now.
               </Note>
               <Button className="self-start" onClick={() => dropCurrent(current.attemptId)}>
                 Skip this question

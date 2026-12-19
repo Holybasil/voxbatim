@@ -1,6 +1,6 @@
 ---
 name: fix-captions
-description: Find and correct words whisper misheard in an episode's captions. Runs scripts/caption-check.mjs, which compares the captions with YouTube's and Apple Podcasts' own speech recognition and has Claude read each line beside its Chinese translation, then applies Claude's proposals in one retext.mjs --batch run without asking the user. New episodes are corrected by scripts/add-episode.mjs; use this on an episode that is already live, or when asked to "fix captions".
+description: Find and correct words whisper misheard in an episode's captions. Runs scripts/caption-check.ts, which compares the captions with YouTube's and Apple Podcasts' own speech recognition and has Claude read each line beside its Chinese translation, then applies Claude's proposals in one retext.ts --batch run without asking the user. New episodes are corrected by scripts/add-episode.ts; use this on an episode that is already live, or when asked to "fix captions".
 ---
 
 # Fix misheard captions
@@ -26,7 +26,7 @@ as "continue last night's episode", has to be able to see that this run has not 
 ## 2. Check
 
 ```bash
-node scripts/caption-check.mjs <slug...> --json > <scratch>/captions.json 2> <scratch>/captions.err
+node scripts/caption-check.ts <slug...> --json > <scratch>/captions.json 2> <scratch>/captions.err
 ```
 
 Run it **once**, in the background, and wait for its completion notice without checking on it. It
@@ -51,7 +51,7 @@ jq --arg s <slug> '[.episodes[] | select(.slug == $s) | .lines[]
 Dry-run it:
 
 ```bash
-node --env-file=.env.local scripts/retext.mjs <slug> --batch <scratch>/<slug>.batch.json [--unchecked-ok]
+node --env-file=.env.local scripts/retext.ts <slug> --batch <scratch>/<slug>.batch.json [--unchecked-ok]
 ```
 
 - Pass `--unchecked-ok` **only** when `git cat-file -e HEAD:public/podcast-folder/<slug>/index.csv`
@@ -73,9 +73,9 @@ once and prints what has to run next.
 
 After every episode's batch is applied:
 
-- Any translation dropped: `node scripts/translate.mjs <slug>`. It translates only the missing lines.
-- Any word times dropped: `node scripts/words.mjs <slug> --fill`, then
-  `node scripts/apple-words.mjs <slug> --dry-run`, then `node scripts/retime.mjs <slug> --dry-run`.
+- Any translation dropped: `node scripts/translate.ts <slug>`. It translates only the missing lines.
+- Any word times dropped: `node scripts/words.ts <slug> --fill`, then
+  `node scripts/apple-words.ts <slug> --dry-run`, then `node scripts/retime.ts <slug> --dry-run`.
   On a new episode apply both directly; on a live one the move count, median and largest go in the
   report and the user decides.
 - Then `pnpm test:scripts`. If it goes red, stop and report the failure. Do not undo it by editing
@@ -105,10 +105,10 @@ Rewrite `REPORT` with `Status: done`. Include:
   (`same as the caption` for `silent`, `not covered` for `none`) and Claude's reason. Apple writes clean verbatim, so
   "Apple has no such word here" beside a filler is only its style; say so when it is the only thing behind a
   deletion. End the section with how to undo one:
-  `node --env-file=.env.local scripts/retext.mjs <slug> --from "<after>" --to "<before>"`.
+  `node --env-file=.env.local scripts/retext.ts <slug> --from "<after>" --to "<before>"`.
 - **Waiting for you**: every `orphan` from step 3, and anything not applied because the saved-expression check
   could not run on a live episode. Nothing here is asked; the user reads it in the report.
-- Which translations were dropped and re-translated, and any `words.mjs --fill` / retime run.
+- Which translations were dropped and re-translated, and any `words.ts --fill` / retime run.
 - `unreviewed[]`, headed **Recorded only**: spots where YouTube and Apple heard the same thing, against
   the caption, and the second pass kept the caption. Give each one with `kept`, Claude's reason (a
   homophone that does not fit, a writing-only difference, a filler, a word the sentence needs). A
@@ -142,10 +142,10 @@ git cat-file -e HEAD:public/podcast-folder/<slug>/index.csv
 
 ## Never
 
-- Never change a caption except through `retext.mjs`.
+- Never change a caption except through `retext.ts`.
 - Never ask the user about a correction, and never send a push about corrections. The report is where
   they see them.
-- Never apply a correction `retext.mjs --batch` marked `orphan`, and never pass `--unchecked-ok` for an
+- Never apply a correction `retext.ts --batch` marked `orphan`, and never pass `--unchecked-ok` for an
   episode that is already committed.
 - Never ask the user which word was said, or send them audio to judge. Coarse questions about
   ad seams belong to `add-episode`, not here.

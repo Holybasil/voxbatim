@@ -5,7 +5,7 @@ const SECONDS_IN_HOUR = 60 * SECONDS_IN_ONE_MINUTE // 3600;
  * Parse a caption timestamp into seconds.
  *
  * - Reads from the tail so both formats work: `MM:SS.mmm` (early hand-made CSVs) and
- *   `HH:MM:SS.mmm` (produced by scripts/ingest.mjs)
+ *   `HH:MM:SS.mmm` (produced by scripts/ingest.ts)
  * - Reading from the front treats the first segment as minutes, which silently misaligns
  *   any episode of 60 minutes or more
  * - Requires a fractional part. `"01:02"` parses as 1.02s, not 62s — every producer emits

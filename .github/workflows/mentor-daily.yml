@@ -48,7 +48,7 @@ jobs:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
           MODE: ${{ inputs.mode || '--apply' }}
-        run: node --env-file-if-exists=.env.local scripts/mentor/daily.mjs "$MODE" --out mentor-daily-out
+        run: node --env-file-if-exists=.env.local scripts/mentor/daily.ts "$MODE" --out mentor-daily-out
 
       - uses: actions/upload-artifact@v4
         if: always()

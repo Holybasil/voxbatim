@@ -2,7 +2,7 @@
  * Turning the flat episode list into channels, for the pages that render them.
  *
  * The assigning half — deciding what `channelSlug` a newly ingested episode gets — lives in
- * `scripts/lib/channel.mjs` and never runs here. Only ingest assigns; only the app groups.
+ * `scripts/lib/channel.ts` and never runs here. Only ingest assigns; only the app groups.
  */
 import { slugifyChannel } from "../../shared/channel.ts"
 import { type EpisodeCompletion, completionFor, isoTime } from "./episode-completions"
@@ -22,7 +22,7 @@ export interface EpisodeListEntry {
   publisher?: string
   channelSlug?: string
   /**
-   * The show's own artwork, written by `fetch-channel-art.mjs` and by ingest.
+   * The show's own artwork, written by `fetch-channel-art.ts` and by ingest.
    *
    * Repeated on every episode of a channel, the same shape `publisher` and `channelSlug` already
    * have: the list is a flat array of episodes and a channel is derived from it, so anything that
@@ -75,7 +75,7 @@ export interface Channel {
 /**
  * The one sort key for the whole site: when the episode was added, newest first.
  *
- * **`id` is the anchor, not `date`.** `ingest.mjs` assigns `max(existing) + 1`, only ever appends,
+ * **`id` is the anchor, not `date`.** `ingest.ts` assigns `max(existing) + 1`, only ever appends,
  * and refuses a slug already in the list — so ascending `id` *is* insertion order, and it survives
  * the file being reformatted or hand-reordered in a way array position would not.
  *

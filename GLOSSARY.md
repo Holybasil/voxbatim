@@ -21,7 +21,7 @@ One thing has one word across the site. Use these in new copy, and wherever a pr
 
 **mentor** — the AI in the app. It can read and talk, never change what you saved or when you review it. The site calls the Claude API; the nightly job runs `claude -p` on a subscription.
 
-**nightly job** (`mentor-daily.yml`) — the GitHub Actions workflow Vercel's cron starts each night through `/api/cron/mentor-daily`. It runs `scripts/mentor/daily.mjs`: each account's daily record and weekly summary, the next day's review plan, the pushes.
+**nightly job** (`mentor-daily.yml`) — the GitHub Actions workflow Vercel's cron starts each night through `/api/cron/mentor-daily`. It runs `scripts/mentor/daily.ts`: each account's daily record and weekly summary, the next day's review plan, the pushes.
 
 **daily record, weekly summary** (`mentor_notes` kinds `day_summary`, and `mentor_overview` with a `week`) — the mentor's summary of one learning day, written by the nightly job after it, and of one Monday-to-Sunday week, written on the Monday after. Records shows both under Summary.
 
@@ -55,13 +55,13 @@ One thing has one word across the site. Use these in new copy, and wherever a pr
 
 **channelSlug** — the same for a show. Never derived again from the publisher's name, or a renamed show would split in two.
 
-**guid** — the publisher's identifier for an episode in the feed. `ingest.mjs` finds the episode by it.
+**guid** — the publisher's identifier for an episode in the feed. `ingest.ts` finds the episode by it.
 
 **trackId, showId** — Apple Podcasts' numbers for an episode and a show, read from a link.
 
 **DAI** (Dynamic Ad Insertion) — the host adds ads at the moment of download, so two downloads of one episode differ. That is why the audio is self-hosted: **the file transcribed must be the file played**.
 
-**host-read sponsor read** — an ad the host reads out. It is in every copy, so the DAI checks cannot see it; `sponsors.mjs` finds it in the text.
+**host-read sponsor read** — an ad the host reads out. It is in every copy, so the DAI checks cannot see it; `sponsors.ts` finds it in the text.
 
 **delivered, served** — two timelines: the audio as downloaded, and as hosted after trimming. `index.source.vtt` is on the first, `index.csv` and `index.mp3` on the second.
 
@@ -71,14 +71,14 @@ One thing has one word across the site. Use these in new copy, and wherever a pr
 
 **transport** — the episode page's playback controls (`Player`): previous, play, next and the controls beside them.
 
-**evening routine** — the scheduled run of `scripts/routine/new-episode.sh`: a tmux session in which Claude Code picks one episode and adds it through `add-episode.mjs`.
+**evening routine** — the scheduled run of `scripts/routine/new-episode.sh`: a tmux session in which Claude Code picks one episode and adds it through `add-episode.ts`.
 
 ## Caption timing
 
-**VTT, cue** — a caption file, and one entry in it: a time range and its text. A cue is not a sentence; `vtt-to-sentences.mjs` puts sentences back together.
+**VTT, cue** — a caption file, and one entry in it: a time range and its text. A cue is not a sentence; `vtt-to-sentences.ts` puts sentences back together.
 
 **DTW, `t_dtw`** — how whisper times each word, and the time it gives. `t_dtw` is the **end** of a word, so a word starts at the `t_dtw` before it. Without the `-nfa` flag it fails silently: every time comes out negative.
 
-**snap, retime** — two ways to fix when a line appears. `align.mjs --snap` moves the switch onto a silence. `retime.mjs` moves it onto the measured word times, and is the one to use.
+**snap, retime** — two ways to fix when a line appears. `align.ts --snap` moves the switch onto a silence. `retime.ts` moves it onto the measured word times, and is the one to use.
 
 **gap-skip** — while playing, a playhead that falls between two caption lines jumps to the next line's start (`lineIndexAt`, through `jumpToTime`).

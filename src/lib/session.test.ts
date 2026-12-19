@@ -50,7 +50,7 @@ describe("signSession / verifySession", () => {
     expect(verifySession(SECRET, "", NOW)).toBeNull()
   })
 
-  it("signs the same token as its twin in scripts/lib/test-session.mjs", () => {
+  it("signs the same token as its twin in scripts/lib/test-session.ts", () => {
     expect(signSession(SECRET, USER, EXPIRES)).toBe(TWIN_TOKEN)
     expect(verifySession(SECRET, TWIN_TOKEN, NOW)).toEqual({ ...USER, account: null })
   })

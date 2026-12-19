@@ -1,6 +1,6 @@
 /**
  * `toUnit` is the seam between the table and the client, and it is the third place the column names
- * appear — after `scripts/lib/schema.mjs` and the SQL in `src/app/api/units/route.ts`. A name wrong
+ * appear — after `scripts/lib/schema.ts` and the SQL in `src/app/api/units/route.ts`. A name wrong
  * here does not throw: the field arrives `undefined`, `String(undefined)` makes it the text
  * "undefined", and a collection full of the word "undefined" is the first anyone hears about it.
  *

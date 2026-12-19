@@ -1,19 +1,19 @@
 ---
 name: apple-transcript
-description: Fetch Apple Podcasts' own transcript of any episode — Apple's server-side speech recognition, with per-word times and speakers — through scripts/apple-transcript.mjs. Takes an ingested episode's slug, an Apple Podcasts episode link, or a bare trackId. Use when asked for "the Apple transcript", or for a third recognizer to compare captions against. Only on a Mac.
+description: Fetch Apple Podcasts' own transcript of any episode — Apple's server-side speech recognition, with per-word times and speakers — through scripts/apple-transcript.ts. Takes an ingested episode's slug, an Apple Podcasts episode link, or a bare trackId. Use when asked for "the Apple transcript", or for a third recognizer to compare captions against. Only on a Mac.
 ---
 
 # Fetch Apple's transcript
 
 ```bash
-node scripts/apple-transcript.mjs <slug>                                 # → public/podcast-folder/<slug>/index.apple.ttml
-node scripts/apple-transcript.mjs "<podcasts.apple.com/…?i=<trackId>>"   # any episode, plain text to stdout
-node scripts/apple-transcript.mjs <trackId> --format json --out <file>   # ttml | json | text
+node scripts/apple-transcript.ts <slug>                                 # → public/podcast-folder/<slug>/index.apple.ttml
+node scripts/apple-transcript.ts "<podcasts.apple.com/…?i=<trackId>>"   # any episode, plain text to stdout
+node scripts/apple-transcript.ts <trackId> --format json --out <file>   # ttml | json | text
 ```
 
 An existing `index.apple.ttml` is left alone unless `--force`.
 
-`scripts/caption-check.mjs` fetches it by itself when it is missing, and carries on without it when
+`scripts/caption-check.ts` fetches it by itself when it is missing, and carries on without it when
 the fetch fails. Apple is one of its two recognizers beside YouTube.
 
 ## How it works, so you can tell what broke
@@ -25,7 +25,7 @@ the fetch fails. Apple is one of its two recognizers beside YouTube.
 2. The token is cached at `~/.cache/voxbatim/apple-podcasts-token` (mode 0600) until an hour
    before its `exp`, about 30 days. A 401 fetches a new one once.
 3. `amp-api.podcasts.apple.com/v1/catalog/<storefront>/podcast-episodes/<trackId>/transcripts` returns
-   a signed TTML URL, which is downloaded and parsed by `scripts/lib/apple-transcript.mjs`.
+   a signed TTML URL, which is downloaded and parsed by `scripts/lib/apple-transcript.ts`.
 
 | Failure | Meaning |
 |---|---|
@@ -60,9 +60,9 @@ Measured on one hour-long interview, against YouTube's `en-orig` as well:
   translation before proposing anything. A homophone fools every recognizer equally.
 - **Words only Apple has are the one thing no other check sees.** Whisper dropped a whole interjection
   from the host there, and Apple and YouTube both had it. A missing caption line is not inserted,
-  so report it and stop there. `caption-check.mjs` lists these as `onlyApple`.
-- Corrections still go through `scripts/retext.mjs` and its dry run, and a corrected line's translation
+  so report it and stop there. `caption-check.ts` lists these as `onlyApple`.
+- Corrections still go through `scripts/retext.ts` and its dry run, and a corrected line's translation
   is moved unless `--drop-translation` is passed. When the old Chinese followed the misheard word, pass
-  it and run `scripts/translate.mjs` afterwards.
+  it and run `scripts/translate.ts` afterwards.
 - The user is learning English with this app. Settle a disagreement from Apple, YouTube, the
   translation and the context; never ask them to tell words apart by ear.

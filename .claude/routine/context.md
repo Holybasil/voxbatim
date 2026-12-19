@@ -13,7 +13,7 @@ Voxbatim is the tool they study with: one episode a day, read and shadowed sente
 3–5 minute segment at a time.
 
 ## How to pick tonight's three candidates
-`node scripts/routine/candidates.mjs` has already dropped what is in the library, the show of the
+`node scripts/routine/candidates.ts` has already dropped what is in the library, the show of the
 most recent episode, anything in `.claude/routine/declined.json`, anything offered on three nights and never
 picked, anything older than 60 days and anything outside 20–120 minutes. `--full` records the three it is given
 in tonight's `offered.json`, which is how the offers are counted. It prints each

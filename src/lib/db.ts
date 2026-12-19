@@ -3,7 +3,7 @@
  *
  * The driver is the HTTP one. It is connectionless, which is the property the free plan's 100
  * CU-hours depends on — a persistent socket keeps the compute awake between requests. Swapping the
- * driver, or the database, is meant to touch this file and `scripts/db-migrate.mjs` and nothing
+ * driver, or the database, is meant to touch this file and `scripts/db-migrate.ts` and nothing
  * else.
  *
  * Server-only. Nothing under a "use client" boundary may import this.

@@ -14,7 +14,7 @@
 # production
 /build
 
-# Pagefind caption index, written by build-caption-index.mjs before every dev and build
+# Pagefind caption index, written by build-caption-index.ts before every dev and build
 /public/pagefind/
 
 # misc
@@ -33,17 +33,17 @@ pnpm-debug.log*
 !.env.example
 
 # episode audio — lives in Cloudflare R2, not here. The local file is the working copy that
-# align.mjs / retrim.mjs read and rewrite; `node scripts/pull-audio.mjs --all` fetches it after a
+# align.ts / retrim.ts read and rewrite; `node scripts/pull-audio.ts --all` fetches it after a
 # clone. The glob also covers the staging files those two scripts write beside it.
 public/podcast-folder/*/*.mp3
 
-# translate.mjs' crash-recovery sidecar. Holds the batches a failed run banked, and is consumed and
+# translate.ts' crash-recovery sidecar. Holds the batches a failed run banked, and is consumed and
 # deleted by the retry that finishes the episode. Never a finished artefact, so never committed —
 # and it is deliberately partial, which is the one thing index.zh.json may never be.
 public/podcast-folder/*/index.*.partial.json
 
-# words.mjs and retime.mjs write through staging files in the episode's own directory, so each
-# rename is on one filesystem. retime.mjs stages both index.csv and index.words.json before renaming
+# words.ts and retime.ts write through staging files in the episode's own directory, so each
+# rename is on one filesystem. retime.ts stages both index.csv and index.words.json before renaming
 # either, because their contents are only correct together. They exist for a moment; a crashed run
 # is the only way to see one, and a half-written file is exactly what must never be committed.
 public/podcast-folder/*/*.tmp

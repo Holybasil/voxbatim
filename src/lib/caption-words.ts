@@ -3,7 +3,7 @@ import { isRecord } from "../../shared/guards.ts"
 /**
  * Rendering a caption sentence as individually-timed words.
  *
- * The times come from `index.words.json`, which `scripts/words.mjs` writes: keyed by the English
+ * The times come from `index.words.json`, which `scripts/words.ts` writes: keyed by the English
  * sentence exactly like `index.zh.json`, one integer per whitespace-separated word, in milliseconds
  * **from that sentence's own start**. Relative rather than absolute so that a trim — which shifts
  * every timestamp in index.csv by a constant — leaves them correct.

@@ -16,7 +16,7 @@ import { requireUser, unavailable } from "@/lib/require-user"
 /** `session.ts`, reached through `requireUser`, uses `node:crypto`. See `/api/session`. */
 export const runtime = "nodejs"
 
-/** Matches `episode_progress_key` in `scripts/lib/schema.mjs`. A mismatch is a loud Postgres error. */
+/** Matches `episode_progress_key` in `scripts/lib/schema.ts`. A mismatch is a loud Postgres error. */
 const CONFLICT_TARGET = "(user_id, slug)"
 
 /**

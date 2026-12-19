@@ -13,13 +13,22 @@ export type MentorFailure =
   "signed-out" | "fuse" | "not-set-up" | "changed" | "model" | "storage" | "no-analysis" | "unreachable"
 
 export class MentorError extends Error {
+  readonly failure: MentorFailure
+  readonly question: MentorMessage | null
+  readonly modelCause: ModelCause | null
+  readonly threw: boolean
+
   constructor(
-    readonly failure: MentorFailure,
-    readonly question: MentorMessage | null = null,
-    readonly modelCause: ModelCause | null = null,
-    readonly threw = false,
+    failure: MentorFailure,
+    question: MentorMessage | null = null,
+    modelCause: ModelCause | null = null,
+    threw = false,
   ) {
     super(failure)
+    this.failure = failure
+    this.question = question
+    this.modelCause = modelCause
+    this.threw = threw
   }
 }
 

@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     /*
      * Restricting include is mandatory, not cosmetic. Vitest's default is
-     * `**\/*.{test,spec}.?(c|m)[jt]s?(x)`, which matches scripts/lib/*.test.mjs — the node:test
+     * `**\/*.{test,spec}.?(c|m)[jt]s?(x)`, which matches scripts/lib/*.test.ts — the node:test
      * suites. Vitest would load them and fail. The two runners split by directory:
      * scripts/ belongs to `node --test`, src/ belongs to vitest.
      */

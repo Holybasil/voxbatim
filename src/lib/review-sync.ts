@@ -190,8 +190,11 @@ export const dayQuery = (sessionId: string | null) =>
 export type AnswerFailure = "signed-out" | "conflict" | "refused" | "unreachable"
 
 export class AnswerError extends Error {
-  constructor(readonly failure: AnswerFailure) {
+  readonly failure: AnswerFailure
+
+  constructor(failure: AnswerFailure) {
     super(failure)
+    this.failure = failure
   }
 }
 

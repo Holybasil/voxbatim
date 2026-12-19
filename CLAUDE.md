@@ -25,7 +25,7 @@ reads or edits a file under its paths:
 Any agent other than Claude Code reads a row's file before reading or editing a path in that row.
 
 **A session that runs a content script without having read a file under `scripts/` or `public/podcast-folder/` reads
-`pipeline.md` and `data-contracts.md` first.** A session that runs `db-migrate.mjs`, `delete-account.mjs` or
+`pipeline.md` and `data-contracts.md` first.** A session that runs `db-migrate.ts`, `delete-account.ts` or
 `scripts/mentor/*` reads `backend-conventions.md` first. A session drawing a mockup reads `design.md` and
 `design-components.md` first.
 
@@ -48,24 +48,24 @@ pnpm dev                # next dev (Turbopack), port 3001; writes to .next/dev
 pnpm dev --experimental-https --experimental-https-key <key.pem> --experimental-https-cert <cert.pem>
 pnpm build              # production build; writes to .next
 pnpm start              # serve the production build, port 3000; PORT=xxxx to change
-pnpm lint               # eslint . (prettier violations are errors), then check-design-tokens.mjs, then check-conflict-markers.mjs, then check-rule-size.mjs
+pnpm lint               # eslint . (prettier violations are errors), then check-design-tokens.ts, then check-conflict-markers.ts, then check-rule-size.ts
 pnpm test               # both suites: node --test over scripts/ and shared/, then vitest over src/
-pnpm test:scripts       # scripts/**/*.test.mjs and shared/**/*.test.mjs only (node:test)
+pnpm test:scripts       # scripts/**/*.test.ts and shared/**/*.test.ts only (node:test)
 pnpm test:src           # src/**/*.test.ts only (vitest)
 pnpm test:watch         # vitest in watch mode
 pnpm exec tsc --noEmit  # type check; there is no typecheck script
 
 # Apply the database schema — the only thing in the repo that writes schema. Always --check first.
-node --env-file=.env.local scripts/db-migrate.mjs [--check]
+node --env-file=.env.local scripts/db-migrate.ts [--check]
 
 # Write a signed-in browser state (Playwright storage state) for tests; the file goes outside the repo, --hours N sets its life (default 1)
-node --env-file=.env.local scripts/test-sign-in.mjs <file.json>
+node --env-file=.env.local scripts/test-sign-in.ts <file.json>
 ```
 
-Content scripts → [pipeline.md](./claude-config/rules/pipeline.md). **Adding an episode has a skill, `add-episode`: asked in a session, run `node scripts/add-episode.mjs "<link>"` there; `./scripts/routine/new-episode.sh` starts only the scheduled evening routine, in tmux.**
+Content scripts → [pipeline.md](./claude-config/rules/pipeline.md). **Adding an episode has a skill, `add-episode`: asked in a session, run `node scripts/add-episode.ts "<link>"` there; `./scripts/routine/new-episode.sh` starts only the scheduled evening routine, in tmux.**
 
 - **Twenty-one environment variables in eight groups that never mix, all in `.env.local`; `.env.example` lists them. Never print their values or let one into a transcript.**
-  - **Site** — `NEXT_PUBLIC_SITE_ORIGIN` (the address shared links and Google sign-in use, and the one `wait-live.mjs` checks; on Vercel it may stay unset, and the project's production domain is used).
+  - **Site** — `NEXT_PUBLIC_SITE_ORIGIN` (the address shared links and Google sign-in use, and the one `wait-live.ts` checks; on Vercel it may stay unset, and the project's production domain is used).
   - **Saving** — `DATABASE_URL` (Neon), `AUTH_SECRET` (signs the session cookie; rotating it signs every device out), `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (the Google sign-in client), `AUTH_ALLOWED_EMAILS` (who may sign in, by email; removing one signs that account out on its next request). These five are also in Vercel. `vercel env pull` overwrites `DATABASE_URL` with the literal `[SENSITIVE]`, and the failure looks like a network problem.
   - **Mentor** — `ANT_KEY` (the Claude API key the site's mentor routes use; also in Vercel). **Never rename it `ANTHROPIC_API_KEY`**: the content scripts would hand it to `claude -p`, which would then bill the key instead of the subscription.
   - **Push** — `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (the key pair that signs every notification; replacing it ends every device's subscription), `VAPID_SUBJECT` (the site's address, given to the push services). Also in Vercel (production) and the GitHub Actions secrets.
@@ -73,10 +73,10 @@ Content scripts → [pipeline.md](./claude-config/rules/pipeline.md). **Adding a
   - **Shadowing** — `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` (the Azure Speech resource that scores shadowing, on its free tier; also in Vercel).
   - **Mentor alarm** — `CRON_SECRET` (Vercel's cron sends it to `/api/cron/mentor-daily`), `GITHUB_DISPATCH_TOKEN` (a fine-grained token, Actions write on this repository only, with which that route starts `mentor-daily.yml` in the repository Vercel deploys from). Only in Vercel (production). With either unset the route does nothing.
   - **Dev only** — `NEXT_PUBLIC_DEV_LAN_HOST` (this Mac's name on your network, such as `my-mac.local`, so another device can open the dev server), `DEV_LAN_SIGN_IN` (`1` signs `<that host>:3001` in as the account last signed in with Google at `localhost:3001`; any device on the network then is that account). Off unless set. **Never add them to Vercel.**
-- **The nightly mentor job reads five GitHub Actions secrets**: `CLAUDE_CODE_OAUTH_TOKEN` (the subscription token `claude -p` runs on; only there, never in `.env.local` or Vercel), `DATABASE_URL` and the three push variables. `daily.mjs` refuses to run when `ANTHROPIC_API_KEY` is set.
+- **The nightly mentor job reads five GitHub Actions secrets**: `CLAUDE_CODE_OAUTH_TOKEN` (the subscription token `claude -p` runs on; only there, never in `.env.local` or Vercel), `DATABASE_URL` and the three push variables. `daily.ts` refuses to run when `ANTHROPIC_API_KEY` is set.
 - Package manager is **pnpm**; never add a `vercel.json` `installCommand`.
 - Approve new dependency build scripts in `pnpm.onlyBuiltDependencies`, never with a global bypass.
-- **Two test runners, split by directory; never let either see the other's files.** `scripts/**/*.test.mjs` and `shared/**/*.test.mjs` → `node --test` with `node:assert/strict`, kept `.mjs`. `src/**/*.test.ts` → vitest, imported explicitly, no globals.
+- **Two test runners, split by directory; never let either see the other's files.** `scripts/**/*.test.ts` and `shared/**/*.test.ts` → `node --test` with `node:assert/strict`, run by Node's type stripping. `src/**/*.test.ts` → vitest, imported explicitly, no globals.
 - Tests cover the pure modules (`scripts/lib/`, `src/lib/`, `shared/`) and the invariants of the shipped episode files; components are not tested. Full verification is `pnpm test` + `pnpm build` + `pnpm exec tsc --noEmit` + `pnpm lint` + a real browser.
 
 ## Hard rules
@@ -88,7 +88,7 @@ Content scripts → [pipeline.md](./claude-config/rules/pipeline.md). **Adding a
 - **Test cleanup is a snapshot diff**: read the row ids before the test, afterwards delete only ids not in that list. Never by table, by `user_id`, or by slug alone.
 - A script that writes to the database and is not part of the shipped pipeline stays out of the repository and is deleted after use.
 - **If a delete cannot name which rows it removes and why, ask first.**
-- **`unitsQuery`, `notesQuery` and `exportRowsQuery` in `scripts/lib/unit-anchors.mjs` are the only read paths**, used by `check-units.mjs`, `resplit.mjs --check-units`, `retext.mjs` and `export-db.mjs`, all read-only by construction, and by `enrich.mjs` and `relink.mjs`. Use them instead of a one-off query.
+- **`unitsQuery`, `notesQuery` and `exportRowsQuery` in `scripts/lib/unit-anchors.ts` are the only read paths**, used by `check-units.ts`, `resplit.ts --check-units`, `retext.ts` and `export-db.ts`, all read-only by construction, and by `enrich.ts` and `relink.ts`. Use them instead of a one-off query.
 
 **Builds**
 
@@ -101,5 +101,5 @@ Content scripts → [pipeline.md](./claude-config/rules/pipeline.md). **Adding a
 
 ## Code conventions
 
-- Formatting and import order are whatever `.prettierrc` says, and `pnpm lint` fails on any violation. In `eslint.config.mjs`, `eslint-plugin-prettier/recommended` stays **after** the `eslint-config-next` entries.
+- Formatting and import order are whatever `.prettierrc` says, and `pnpm lint` fails on any violation. In `eslint.config.ts`, `eslint-plugin-prettier/recommended` stays **after** the `eslint-config-next` entries.
 - Comments and UI strings are English.
