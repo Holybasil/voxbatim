@@ -3,6 +3,7 @@ import { describe, it } from "node:test"
 
 import {
   STEPS,
+  adoptAdVerdict,
   commitBlockers,
   decodeProblems,
   heardStretch,
@@ -12,6 +13,7 @@ import {
   lateStarts,
   mismatchJudgments,
   nextStep,
+  placeLeftAds,
   resumeState,
   retextBatch,
   retextResult,
@@ -29,7 +31,7 @@ import {
 } from "./add-episode.ts"
 import type { StepState } from "./add-episode.ts"
 import { largeMoveLine } from "./retime-captions.ts"
-import { secondsToTimestamp } from "./vtt-to-sentences.ts"
+import { secondsToTimestamp, timestampToSeconds } from "./vtt-to-sentences.ts"
 
 describe("ingestSignals", () => {
   it("reads the slug ingest settled on", () => {
@@ -603,6 +605,11 @@ describe("the sponsor cut in trim", () => {
     assert.equal(keepsLocalBackup({ data: {} }), false)
   })
 
+  it("keeps the audio from before the cut once the night's ad check cut a DAI ad", () => {
+    assert.equal(keepsLocalBackup({ data: { adVerdict: { verdict: "cut" } } }), true)
+    assert.equal(keepsLocalBackup({ data: { adVerdict: { verdict: "none" } } }), false)
+  })
+
   it("runs the sponsors step between apple and trim", () => {
     assert.deepEqual(STEPS.slice(STEPS.indexOf("apple"), STEPS.indexOf("trim") + 1), ["apple", "sponsors", "trim"])
   })
@@ -712,5 +719,117 @@ describe("speech a late line start left uncaptioned", () => {
 
   it("has nothing to say about a run that heard no stretch", () => {
     assert.deepEqual(uncaptionedSpeech(before, undefined), [])
+  })
+})
+
+describe("adoptAdVerdict", () => {
+  const audio = { md5: "a".repeat(32), duration: 2187.128 }
+  const verdict = { verdict: "none", writtenAt: "2026-12-19T01:00:00.000Z", audio, segments: [] }
+  const stopped = {
+    steps: { ingest: { status: "done" } },
+    judgments: [],
+    data: { adsNotCut: ["DAI detected but no master VTT is available as a reference; skipping the trim."] },
+  }
+  const of = (a: typeof audio) => () => a
+
+  it("clears ads not cut on resume once ad-check.ts wrote a verdict for this audio", () => {
+    const next = adoptAdVerdict(stopped, verdict, of(audio))
+    assert.deepEqual(next.data.adsNotCut, [])
+    assert.equal(next.data.adVerdict, verdict)
+  })
+
+  it("leaves the run as it was when there is no ad-check.json", () => {
+    assert.equal(adoptAdVerdict(stopped, null, of(audio)), stopped)
+  })
+
+  it("refuses a verdict written for other audio, naming what differs", () => {
+    assert.throws(
+      () => adoptAdVerdict(stopped, verdict, of({ ...audio, md5: "b".repeat(32) })),
+      /md5 a{32}; index\.mp3 is b{32}/,
+    )
+    assert.throws(() => adoptAdVerdict(stopped, verdict, of({ ...audio, duration: 2190 })), /2187\.128 s .* 2190 s/)
+    assert.throws(() => adoptAdVerdict(stopped, { verdict: "none" }, of(audio)), /no audio md5/)
+  })
+
+  it("never compares an adopted verdict with index.mp3 again, once a later step trimmed it", () => {
+    const adopted = adoptAdVerdict(stopped, verdict, of(audio))
+    let measured = false
+    const resumed = adoptAdVerdict(adopted, verdict, () => {
+      measured = true
+      return { md5: "c".repeat(32), duration: 2150.5 }
+    })
+    assert.equal(resumed, adopted)
+    assert.equal(measured, false)
+  })
+
+  it("adopts a rewritten verdict again, checked against the audio as it is now", () => {
+    const adopted = adoptAdVerdict(stopped, verdict, of(audio))
+    const trimmed = { md5: "c".repeat(32), duration: 2150.5 }
+    const rewritten = { ...verdict, verdict: "cut", writtenAt: "2026-12-19T02:00:00.000Z", audio: trimmed }
+    assert.equal(adoptAdVerdict(adopted, rewritten, of(trimmed)).data.adVerdict, rewritten)
+    assert.throws(() => adoptAdVerdict(adopted, rewritten, of(audio)), /md5/)
+  })
+})
+
+describe("placeLeftAds", () => {
+  const rows = Array.from({ length: 60 }, (_, i) => ({
+    startTime: secondsToTimestamp(i * 4),
+    endTime: secondsToTimestamp(i * 4 + 4),
+    text: `This is sentence number ${i} of the episode.`,
+  }))
+  const at = 41
+  const start = timestampToSeconds(rows[at].startTime)
+  const end = timestampToSeconds(rows[at + 1].endTime)
+  const left = (s: number, e: number) => ({
+    verdict: "left",
+    segments: [{ lines: [45, 46], start: s, end: e, texts: [rows[at].text, rows[at + 1].text], reason: "x" }],
+  })
+  const sponsor = (from: number, to: number) => ({
+    brand: "Acme",
+    cut: true,
+    delivered: [from, to] as [number, number],
+  })
+
+  it("finds an ad left in the audio again after later steps moved the lines, by its time", () => {
+    const [segment] = placeLeftAds(left(start + 30, end + 30), rows, [[0, 30]], []).segments
+    assert.deepEqual(segment.lines, [at + 1, at + 2])
+    assert.equal(segment.start, start)
+    assert.deepEqual(segment.texts, [rows[at].text, rows[at + 1].text])
+    assert.equal(segment.laterCut, undefined)
+  })
+
+  it("leaves out the episode lines either side when retime moved the ad's edges off its old times", () => {
+    const [segment] = placeLeftAds(left(start - 0.3, end + 0.6), rows, [], []).segments
+    assert.deepEqual(segment.lines, [at + 1, at + 2])
+    assert.deepEqual(segment.texts, [rows[at].text, rows[at + 1].text])
+  })
+
+  it("calls an ad cut later when only a sliver of it is left", () => {
+    const [segment] = placeLeftAds(left(start, end), rows, [[start, end - 0.4]], []).segments
+    assert.equal(segment.lines, null)
+    assert.deepEqual(segment.laterCut, { spans: [[start, end - 0.4]], brands: [] })
+  })
+
+  it("says the sponsors step cut an ad the check left, instead of placing it", () => {
+    const v = placeLeftAds(left(start, end), rows, [[start - 0.2, end + 0.3]], [sponsor(start - 0.2, end + 0.3)])
+    const [segment] = v.segments
+    assert.equal(segment.lines, null)
+    assert.deepEqual(segment.laterCut, { spans: [[start - 0.2, end + 0.3]], brands: ["Acme"] })
+    assert.deepEqual(segment.texts, [rows[at].text, rows[at + 1].text])
+  })
+
+  it("places what is left of an ad the sponsors step cut only part of, and names the part cut", () => {
+    const mid = timestampToSeconds(rows[at].endTime)
+    const [segment] = placeLeftAds(
+      left(start, end),
+      rows.toSpliced(at + 1, 1),
+      [[mid, end]],
+      [sponsor(mid, end)],
+    ).segments
+    assert.deepEqual(segment.lines, [at + 1, at + 1])
+    assert.equal(segment.start, start)
+    assert.equal(segment.end, mid)
+    assert.deepEqual(segment.texts, [rows[at].text])
+    assert.deepEqual(segment.laterCut, { spans: [[mid, end]], brands: ["Acme"] })
   })
 })

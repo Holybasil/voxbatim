@@ -347,6 +347,138 @@ describe("renderNightReport", () => {
     assert.doesNotMatch(left, /no dynamically inserted ads/)
   })
 
+  describe("the ad check's verdict", () => {
+    const none = {
+      verdict: "none",
+      declared: 2337,
+      delivered: 2187.13,
+      phrases: 1,
+      urls: 0,
+      notAd: [
+        { line: 535, text: "My coffee brand is brought to you by me.", phrases: ["brought to you by"], urls: [] },
+      ],
+      edges: { head: 0, tail: 0.37 },
+      apple: { ads: 5, adjacent: 5, inOurs: 0, ok: [] },
+      segments: [],
+    }
+
+    it("says there were no ads and why, never that they were left in", () => {
+      const out = renderNightReport({ ...facts, dai: true, adsNotCut: [], adVerdict: none })
+      const line = out.split("\n").find(l => l.startsWith("- **Ads**"))!
+      assert.match(line, /no ads, judged from our own captions/)
+      assert.match(line, /150s shorter than the show declares/)
+      assert.match(line, /ad phrases in 1 line, none of them an ad: line 535 .*web addresses in 0 lines/)
+      assert.match(line, /0s before the first line, 0\.37s after the last/)
+      assert.match(line, /each of the 5 ads in Apple's copy falls between two lines that are consecutive in ours/)
+      assert.doesNotMatch(out, /not cut|listened for/)
+    })
+
+    it("names each Apple ad it judged absent from our copy", () => {
+      const ok = {
+        n: 2,
+        start: 1500,
+        end: 1530,
+        hits: ["brought to you by"],
+        sentences: ["This show is brought to you by Acme."],
+        inOurs: null,
+        before: { line: 400, text: "So that was it." },
+        after: { line: 398, text: "And then we left." },
+        adjacent: false,
+      }
+      const out = renderNightReport({
+        ...facts,
+        dai: true,
+        adVerdict: { ...none, apple: { ads: 5, adjacent: 4, inOurs: 0, ok: [ok] } },
+      })
+      assert.match(
+        out,
+        /4 of the 5 ads.*Apple's brought to you by at 25:00\.0 is not adjacent between our lines 400 and 398, judged absent from ours after reading the lines around it/,
+      )
+    })
+
+    it("says it was not compared with Apple when there was no Apple transcript", () => {
+      const out = renderNightReport({ ...facts, dai: true, adVerdict: { ...none, apple: null } })
+      assert.match(out, /no ads, judged from our own captions.*no Apple transcript, not compared with Apple/)
+    })
+
+    it("lists each segment it cut with its time and text", () => {
+      const cut = {
+        verdict: "cut",
+        delivered: 2337,
+        segments: [
+          {
+            lines: [17, 19],
+            start: 61.1,
+            end: 99,
+            cut: [61.04, 99.2],
+            texts: ["This episode is presented by Acme.", "Visit acme.com to learn more.", "Now back to the episode."],
+          },
+        ],
+      }
+      const out = renderNightReport({ ...facts, dai: true, adVerdict: cut })
+      assert.match(
+        out,
+        /\*\*Ads\*\*: cut 1 segment: lines 17–19, 1:01\.0–1:39\.2 of the original audio \(38\.2s\): “This episode is presented by Acme\. Visit acme\.com to learn more\. Now back to the episode\.”/,
+      )
+      assert.doesNotMatch(out, /not cut|listened for/)
+    })
+
+    it("says where an ad left in the audio is and why, never asking anyone to listen", () => {
+      const left = {
+        verdict: "left",
+        delivered: 2337,
+        segments: [
+          {
+            lines: [17, 19],
+            start: 61.1,
+            end: 99,
+            cut: null,
+            texts: ["This episode is presented by Acme.", "Now back to the episode so tell me."],
+            reason: "no safe cut: line 19 also holds episode words (marked with --mixed)",
+          },
+        ],
+      }
+      const out = renderNightReport({ ...facts, dai: true, adVerdict: left })
+      assert.match(
+        out,
+        /\*\*Ads\*\*: 1 ad not cut, left in the audio: lines 17–19 \(1:01\.1–1:39\.0\), no safe cut: line 19 also holds episode words \(marked with --mixed\): “This episode is presented by Acme\./,
+      )
+      assert.doesNotMatch(out, /listened for/)
+    })
+
+    it("says an ad the check left in was cut later by the sponsors step, not that it is still there", () => {
+      const left = {
+        verdict: "left",
+        delivered: 2337,
+        segments: [
+          {
+            lines: null,
+            start: 61.1,
+            end: 99,
+            cut: null,
+            texts: ["This episode is presented by Acme."],
+            reason: "did not clear the bar, and leaving it in was chosen",
+            laterCut: { spans: [[60.9, 99.3]], brands: ["Acme"] },
+          },
+          {
+            lines: [300, 301],
+            start: 1500,
+            end: 1530,
+            cut: null,
+            texts: ["Visit rocket.com."],
+            reason: "no safe cut",
+            laterCut: { spans: [[1525, 1530]], brands: [] },
+          },
+        ],
+      }
+      const out = renderNightReport({ ...facts, dai: true, adVerdict: left })
+      assert.match(
+        out,
+        /\*\*Ads\*\*: 1 ad not cut, left in the audio: lines 300–301 \(25:00\.0–25:30\.0\), no safe cut: “Visit rocket\.com\.” \(25:25\.0–25:30\.0 of the original audio in it was cut later\)\. 1 ad the check left in and a later step cut: 1:00\.9–1:39\.3 of the original audio \(the sponsor cut, Acme\): “This episode is presented by Acme\.”/,
+      )
+    })
+  })
+
   it("names the seams that stayed on whisper's cue boundary once the ads are cut", () => {
     const seam = "Seam at 1210.92s (ad starts) not aligned: no silence between «it?» and «Hi,»"
     const cut = renderNightReport({ ...facts, dai: true, unalignedSeams: [seam] })

@@ -12,12 +12,14 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from "node:path"
 
 import { HAS_TRANSLATION, TRANSLATION_FILE } from "../shared/language.ts"
+import { AD_CHECK_FILE, AD_PROPOSAL_FILE, audioFingerprint } from "./lib/ad-check.ts"
 import { hearWindow } from "./lib/ad-seams.ts"
 import {
   CONCURRENT,
   EDGE_TRIM_MIN_SECONDS,
   STEPS,
   type StepState,
+  adoptAdVerdict,
   commitBlockers,
   decodeProblems,
   heardStretch,
@@ -27,6 +29,7 @@ import {
   lateStarts,
   mismatchJudgments,
   nextStep,
+  placeLeftAds,
   resumeState,
   retextBatch,
   retextResult,
@@ -75,6 +78,7 @@ interface RunData {
   seams?: string[]
   unalignedSeams?: string[]
   adsNotCut?: string[]
+  adVerdict?: { verdict: string; audio: ReturnType<typeof audioFingerprint>; [key: string]: unknown }
   parked?: string
   sponsorsError?: string | null
   sponsorCut?: boolean
@@ -181,6 +185,7 @@ if (/^https?:\/\//.test(arg)) {
   slug = signals.slug
   runDir = join(RUNS, slug)
   mkdirSync(runDir, { recursive: true })
+  for (const f of [AD_CHECK_FILE, AD_PROPOSAL_FILE]) rmSync(join(runDir, f), { force: true })
   renameSync(ingestLog, join(runDir, "ingest.log"))
   state = {
     slug,
@@ -229,6 +234,17 @@ if (/^https?:\/\//.test(arg)) {
       `this episode is parked on ${saved.data.parked}; on main, run node scripts/routine/hold-night.ts ${slug} --unpark first`,
     )
   state = resumeState(saved)
+  const verdictPath = join(runDir, AD_CHECK_FILE)
+  const mp3 = join(OUT_ROOT, slug, "index.mp3")
+  try {
+    state = adoptAdVerdict(state, existsSync(verdictPath) ? JSON.parse(readFileSync(verdictPath, "utf-8")) : null, () =>
+      audioFingerprint(mp3),
+    )
+  } catch (e) {
+    fail(
+      `${verdictPath} cannot be used: ${(e as Error).message}; run ad-check.ts --verdict again on the index.mp3 there is now, by §3a of the add-episode skill`,
+    )
+  }
   state.resumedAt = now()
   save()
 }
@@ -621,6 +637,7 @@ function nightFacts() {
   const captionsPath = join(runDir, "captions.json")
   const captions = existsSync(captionsPath) ? readJson(captionsPath).episodes[0] : null
   const [m, d, y] = (entry.date ?? "").split("/")
+  const sponsors = state.steps.sponsors ? sponsorFacts(sponsorsFacts(meta)) : null
   return {
     date: state.date,
     show: entry.publisher ?? "",
@@ -632,8 +649,9 @@ function nightFacts() {
     durationSeconds: meta.durationSeconds,
     lines: lines.length,
     dai: state.data.dai ?? Boolean(meta.adCuts?.length),
-    sponsors: state.steps.sponsors ? sponsorFacts(sponsorsFacts(meta)) : null,
+    sponsors,
     adsNotCut: state.data.adsNotCut ?? [],
+    adVerdict: placeLeftAds(state.data.adVerdict ?? null, lines, meta.adCuts ?? [], sponsors?.segments ?? []),
     decode: state.data.runaway
       ? { failed: true, ...state.data.runaway }
       : state.data.redecoded

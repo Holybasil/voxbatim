@@ -14,6 +14,7 @@ Each script documents its flags in its header. **On an episode already committed
 |---|---|
 | `ingest.ts` | Download, transcribe (restarting whisper two seconds before a decode that ran away, at most twice), trim DAI ads, split. Uploads, translates and times nothing. Needs `ffmpeg`, `whisper-cli` and `~/.whisper-models/ggml-large-v3-turbo.bin` |
 | `sponsors.ts` | Find host-read sponsor reads through `claude -p` and decide which to cut → `routine/runs/<slug>/sponsors.json`, each edge moved onto the pause around it with `whisper-cli` and the same model. `--replan` places the cuts again without `claude -p`. Read-only |
+| `ad-check.ts` | Check our own copy for ads when DAI is suspected and nothing was cut: ad phrases, web addresses and silent edges in the captions, and Apple's ads against our lines. `--propose` places the cuts on pauses and says whether `retrim.ts --cut` may make them; `--verdict` writes `routine/runs/<slug>/ad-check.json`, which `add-episode.ts` reads on resume |
 | `retrim.ts` | Trim ads from an already-ingested episode. Refuses one with `adCuts` unless `--force`; `--trimmed-cut` cuts more from one already trimmed, on its trimmed timeline, keeping its captions; `--sponsors` does that for `sponsors.json`, removing the read's caption lines whole. Needs `whisper-cli` and the same model to move seams onto the audio |
 | `align.ts` | Cut edge dead air; move switch points onto measured silence. `--check` reports only |
 | `words.ts` | Word timestamps → `index.words.json`. Never rewrites `index.csv` |
@@ -42,7 +43,7 @@ Each script documents its flags in its header. **On an episode already committed
 - **Never hotlink publisher audio.** Download it, rewrite its header, transcribe that file, serve that same file: **the bytes transcribed == the bytes served.**
 - `durationSeconds` always comes from `ffprobe`, never from the feed.
 - **Audio lives in Cloudflare R2, which is the copy of record; the local `index.mp3` is a gitignored working copy.** A fresh clone needs `pull-audio.ts --all` before `align.ts` or `retrim.ts` can run. Recovery from a bad trim, while the old object is still in R2: `git checkout -- public/podcast-folder/<slug>/ public/podcast-folder/index.json`, then `pull-audio.ts <slug> --force` (the trim moved `audioURL` to a new key).
-- **Restoring an episode cut by `retrim.ts --sponsors`**: `git checkout <commit before the cut> -- public/podcast-folder/<slug>/`, put its row in `public/podcast-folder/index.json` back from the same commit, copy `index.untrimmed.mp3` over `index.mp3`, then `push-audio.ts <slug> --force`. Delete an object nothing points to with `deleteObject` (`scripts/lib/r2.ts`), after `headObject` shows the one `audioURL` names is there.
+- **Restoring an episode cut by `retrim.ts --sponsors`, or by the `retrim.ts --cut` `ad-check.ts --propose` printed**: `git checkout <commit before the cut> -- public/podcast-folder/<slug>/`, put its row in `public/podcast-folder/index.json` back from the same commit, copy `index.untrimmed.mp3` over `index.mp3`, then `push-audio.ts <slug> --force`. Delete an object nothing points to with `deleteObject` (`scripts/lib/r2.ts`), after `headObject` shows the one `audioURL` names is there.
 - A worktree has no `index.apple.ttml` (gitignored): copy them from the main checkout before running a script that reads Apple transcripts there.
 - The reading path depends on R2 being reachable. Weigh that before adding a second such dependency.
 - Captions always come from whisper, never from a publisher transcript.
@@ -51,7 +52,7 @@ Each script documents its flags in its header. **On an episode already committed
 
 - Ads are cut from the audio and the captions **together**. When the self-check in `ingest.ts` / `retrim.ts` fails the trim is abandoned; never write a partially-correct result.
 - No `<podcast:transcript>` in the feed → `--cut`.
-- **A host-read sponsor read is not DAI.** Its range comes from Claude reading the captions and Apple's transcript (`sponsors.ts`), each edge then moved onto the pause whisper and silence detection find beside the sentence it joins, never from listening; only paid reads are cut, self-promotion and sponsor roll calls are listed and kept. DAI ranges still come from the publisher transcript or a listener.
+- **A host-read sponsor read is not DAI.** Its range comes from Claude reading the captions and Apple's transcript (`sponsors.ts`), each edge then moved onto the pause whisper and silence detection find beside the sentence it joins, never from listening; only paid reads are cut, self-promotion and sponsor roll calls are listed and kept. DAI ranges come from the publisher transcript, or from `ad-check.ts --propose` on our own captions.
 - **Never backfill by re-running `ingest.ts`**; `retrim.ts` works on the local files. `adCuts` is bound to one download — never reuse it.
 
 ## Sentence splitting

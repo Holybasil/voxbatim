@@ -38,7 +38,7 @@ const agreedCell = line =>
     .join("; ")
 const perItem = (line, f) => applied(line).map(f).join("; ")
 
-const clock = seconds => {
+export const clock = (seconds: number) => {
   const m = Math.floor(seconds / 60)
   const s = (seconds - m * 60).toFixed(1).padStart(4, "0")
   return `${m}:${s}`
@@ -237,17 +237,91 @@ function sponsorLines(sponsors) {
   ]
 }
 
+const segmentLines = s => (s.lines[0] === s.lines[1] ? `line ${s.lines[0]}` : `lines ${s.lines[0]}–${s.lines[1]}`)
+const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+function adVerdictLine(v) {
+  if (v.verdict === "cut")
+    return (
+      `cut ${counted(v.segments.length, "segment", "segments")}: ` +
+      v.segments
+        .map(
+          s =>
+            `${segmentLines(s)}, ${clock(s.cut[0])}–${clock(s.cut[1])} of the original audio (${(s.cut[1] - s.cut[0]).toFixed(1)}s): “${s.texts.join(" ")}”`,
+        )
+        .join("; ")
+    )
+  if (v.verdict === "left") {
+    const spansText = spans => spans.map(([a, b]) => `${clock(a)}–${clock(b)}`).join(", ")
+    const still = v.segments.filter(s => s.lines !== null)
+    const gone = v.segments.filter(s => s.lines === null)
+    return [
+      ...(still.length
+        ? [
+            `${counted(still.length, "ad", "ads")} not cut, left in the audio: ` +
+              still
+                .map(
+                  s =>
+                    `${segmentLines(s)} (${clock(s.start)}–${clock(s.end)}), ${s.reason}: “${s.texts.join(" ")}”` +
+                    (s.laterCut ? ` (${spansText(s.laterCut.spans)} of the original audio in it was cut later)` : ""),
+                )
+                .join("; "),
+          ]
+        : []),
+      ...(gone.length
+        ? [
+            `${counted(gone.length, "ad", "ads")} the check left in and a later step cut: ` +
+              gone
+                .map(
+                  s =>
+                    `${spansText(s.laterCut.spans)} of the original audio` +
+                    (s.laterCut.brands.length ? ` (the sponsor cut, ${s.laterCut.brands.join(", ")})` : "") +
+                    `: “${s.texts.join(" ")}”`,
+                )
+                .join("; "),
+          ]
+        : []),
+    ].join(". ")
+  }
+  const delta =
+    v.declared == null
+      ? "the show declares no length"
+      : `the delivered audio is ${Math.abs(v.delivered - v.declared).toFixed(0)}s ${v.delivered < v.declared ? "shorter" : "longer"} than the show declares (a mismatch only says this episode's ad load varies)`
+  const notAd = v.notAd.length
+    ? `, none of them an ad: ${v.notAd.map(n => `line ${n.line} “${n.text}”`).join("; ")}`
+    : ""
+  const apple = !v.apple
+    ? "no Apple transcript, not compared with Apple"
+    : !v.apple.ads
+      ? "no ad phrases in Apple's copy"
+      : v.apple.adjacent === v.apple.ads
+        ? `each of the ${v.apple.ads} ads in Apple's copy falls between two lines that are consecutive in ours`
+        : `${v.apple.adjacent} of the ${v.apple.ads} ads in Apple's copy fall between two lines that are consecutive in ours; ${[
+            ...(v.apple.inOurs ? [`${v.apple.inOurs} are in ours too`] : []),
+            ...v.apple.ok.map(
+              a =>
+                `Apple's ${a.hits.join(", ")} at ${clock(a.start)} is ${a.adjacent === null ? "not located" : "not adjacent"} between our lines ${a.before?.line ?? "the start"} and ${a.after?.line ?? "the end"}, judged absent from ours after reading the lines around it`,
+            ),
+          ].join("; ")}`
+  return (
+    `no ads, judged from our own captions: ${delta}; ad phrases in ${counted(v.phrases, "line", "lines")}${notAd}, web addresses in ${counted(v.urls, "line", "lines")}; ` +
+    `${v.edges.head}s before the first line, ${v.edges.tail}s after the last; ${apple}.`
+  )
+}
+
 export function renderNightReport(f) {
-  const adsLine = f.adsNotCut?.length
-    ? `not cut, still in the audio and the captions (${f.adsNotCut.join("; ")}). ` +
-      (f.decode?.failed
-        ? "Nothing to cut: the ads were searched for in the runaway transcript, and this episode has to be given up, see Decoding"
-        : "Not committed; only `retrim.ts --cut` can cut them, with ranges someone has listened for")
-    : !f.dai
-      ? "no dynamically inserted ads (DAI), so no seams to check."
-      : f.seams.length
-        ? `cut. These seams do not match the publisher's transcript, so Claude read the captions on both sides: ${f.seams.join("; ")}`
-        : "cut, and every seam continues the publisher's transcript."
+  const adsLine = f.adVerdict
+    ? adVerdictLine(f.adVerdict)
+    : f.adsNotCut?.length
+      ? `not cut, still in the audio and the captions (${f.adsNotCut.join("; ")}). ` +
+        (f.decode?.failed
+          ? "Nothing to cut: the ads were searched for in the runaway transcript, and this episode has to be given up, see Decoding"
+          : "Not committed yet; check our copy for ads with `ad-check.ts`, by §3a of the add-episode skill")
+      : !f.dai
+        ? "no dynamically inserted ads (DAI), so no seams to check."
+        : f.seams.length
+          ? `cut. These seams do not match the publisher's transcript, so Claude read the captions on both sides: ${f.seams.join("; ")}`
+          : "cut, and every seam continues the publisher's transcript."
   const unalignedLine =
     f.dai && !f.adsNotCut?.length && f.unalignedSeams?.length
       ? ` These seams could not be placed on the sound and sit on whisper's segment boundaries: ${f.unalignedSeams.join("; ")}`

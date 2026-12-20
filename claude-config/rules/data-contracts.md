@@ -77,7 +77,7 @@ Convert with `shiftSeconds` / `keepRanges` in `scripts/lib/ad-cuts.ts`.
 | File | Purpose |
 |---|---|
 | `index.mp3` | Self-hosted audio. **In Cloudflare R2 at the key `audioURL` names; the local file is a gitignored working copy** |
-| `index.untrimmed.mp3` | The audio before a sponsor read was cut, kept on this machine only (gitignored) for undoing a wrong cut; once the old R2 key is deleted, the only original |
+| `index.untrimmed.mp3` | The audio before a sponsor read, or a DAI ad `ad-check.ts` found, was cut, kept on this machine only (gitignored) for undoing a wrong cut; once the old R2 key is deleted, the only original |
 | `index.jpg` | Cover art, 600×600, committed |
 | `index.csv` | Sentence-level captions |
 | `index.<language>.json` | Translations into the learner's language (`TRANSLATION_FILE`; `index.zh.json` when `shared/settings.json`'s `language` is `zh`), **keyed by the English sentence**, plus `glossary` (term → fixed rendering; only `--force` regenerates it). Optional |

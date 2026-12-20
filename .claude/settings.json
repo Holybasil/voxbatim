@@ -4,6 +4,8 @@
     "allow": [
       "Bash(node scripts/add-episode.ts *)",
       "Bash(node scripts/hear.ts *)",
+      "Bash(node scripts/ad-check.ts *)",
+      "Bash(node scripts/retrim.ts *)",
       "Bash(node scripts/dropped-words.ts *)",
       "Bash(node scripts/words.ts *)",
       "Bash(node scripts/apple-words.ts *)",

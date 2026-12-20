@@ -102,7 +102,7 @@ const masterWordsOf = (masterVtt: string) =>
   )
 
 /** Trigram containment of a cue's text within the master; null when there are too few words to form one. */
-const containment = (text: string, masterSet: ReadonlySet<string>) => {
+export const containment = (text: string, masterSet: ReadonlySet<string>) => {
   const grams = trigramsOf(normalizeWords(text))
   if (!grams.length) return null
   let hit = 0
@@ -175,7 +175,7 @@ export const clampCuts = (cuts: readonly Span[], duration: number) =>
 const SEAM_SIDE_WORDS = 15
 const SEAM_SLACK_WORDS = 3
 
-const locateInMaster = (words: readonly string[], positions: Map<string, number[]>) => {
+export const locateInMaster = (words: readonly string[], positions: Map<string, number[]>) => {
   const votes: number[] = []
   trigramsOf(words).forEach((g, i) => (positions.get(g) ?? []).forEach(p => votes.push(p - i)))
   let best: { v: number; n: number } | null = null
@@ -186,15 +186,14 @@ const locateInMaster = (words: readonly string[], positions: Map<string, number[
   return best && best.n >= 2 ? best.v : null
 }
 
-const masterIndex = (masterVtt: string) => {
-  const words = masterWordsOf(masterVtt)
+export const masterIndex = (words: string[]) => {
   const positions = new Map<string, number[]>()
   trigramsOf(words).forEach((g, i) => positions.set(g, [...(positions.get(g) ?? []), i]))
   return { words, positions }
 }
 
 export function checkSeams(sentences: readonly Sentence[], cuts: readonly Span[], masterVtt: string): Seam[] {
-  const { words: master, positions } = masterIndex(masterVtt)
+  const { words: master, positions } = masterIndex(masterWordsOf(masterVtt))
   const kept = sentences
     .map(s => ({ start: timestampToSeconds(s.startTime), end: timestampToSeconds(s.endTime), text: s.text }))
     .filter(s => s.end > s.start && shiftSeconds(s.start, cuts) !== null && shiftSeconds(s.end, cuts) !== null)
@@ -526,7 +525,7 @@ export function planCuts(
   options: Partial<typeof SEAM_DEFAULTS> = {},
 ): { cuts: Span[]; isAd: boolean[]; seams: PlannedSeam[] } {
   const { windowSeconds } = { ...SEAM_DEFAULTS, ...options }
-  const { words: master, positions } = masterIndex(masterVtt)
+  const { words: master, positions } = masterIndex(masterWordsOf(masterVtt))
   const isAd = cues.map(() => false)
   const cuts: Span[] = []
   const seams: PlannedSeam[] = []
@@ -583,7 +582,7 @@ export function episodeWords(
   masterVtt: string,
   seam: Pick<PlannedSeam, "edge" | "boundary"> | null = null,
 ): boolean[] {
-  const { positions } = masterIndex(masterVtt)
+  const { positions } = masterIndex(masterWordsOf(masterVtt))
   const flat = words.flatMap((w, i) => normalizeWords(w.text).map(token => ({ token, i })))
   const grams: Gram[] = []
   for (let k = 0; k + 2 < flat.length; k++) {
@@ -759,7 +758,8 @@ export function cutSentences(
         dropped.push(line)
         continue
       }
-      const clamped = clampToCuts(line.start, line.end, sorted)
+      const untouched = sorted.every(([cs, ce]) => line.end <= cs || line.start >= ce)
+      const clamped: Span | null = untouched ? [line.start, line.end] : clampToCuts(line.start, line.end, sorted)
       if (!clamped) {
         dropped.push(line)
         warnings.push(`Episode line lies wholly inside a cut and was dropped: «${line.text}»`)

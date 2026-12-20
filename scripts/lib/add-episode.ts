@@ -1,4 +1,5 @@
-import { shiftSeconds } from "./ad-cuts.ts"
+import type { audioFingerprint } from "./ad-check.ts"
+import { clampToCuts, shiftSeconds } from "./ad-cuts.ts"
 import type { CsvRow } from "./csv.ts"
 import { SPEAKER_PREFIX, SPEAKER_PREFIX_MAX_SHARE } from "./decode-runaway.ts"
 import type { Span } from "./silence.ts"
@@ -370,7 +371,74 @@ export function commitBlockers({
 export const sponsorsToCut = (state, sponsors) =>
   state.data?.sponsorCut || !sponsors ? [] : sponsors.segments.filter(s => s.cut)
 
-export const keepsLocalBackup = state => Boolean(state.data?.sponsorCut)
+export const keepsLocalBackup = state => Boolean(state.data?.sponsorCut || state.data?.adVerdict?.verdict === "cut")
+
+type AudioFingerprint = ReturnType<typeof audioFingerprint>
+
+export function adoptAdVerdict<
+  S extends { data?: object },
+  V extends { verdict: string; writtenAt?: string; audio?: AudioFingerprint },
+>(state: S, verdict: V | null, fingerprint: () => AudioFingerprint) {
+  type Adopted = S & { data: { adsNotCut?: string[]; adVerdict?: V } }
+  const adopted = (state.data as { adVerdict?: { writtenAt?: string } } | undefined)?.adVerdict
+  if (!verdict || (adopted && adopted.writtenAt === verdict.writtenAt)) return state as Adopted
+  if (!verdict.audio) throw new Error("it records no audio md5 and duration")
+  const audio = fingerprint()
+  if (verdict.audio.md5 !== audio.md5)
+    throw new Error(`it was written for audio with md5 ${verdict.audio.md5}; index.mp3 is ${audio.md5}`)
+  if (Math.abs(verdict.audio.duration - audio.duration) > 0.01)
+    throw new Error(`it was written for ${verdict.audio.duration} s of audio; index.mp3 is ${audio.duration} s`)
+  return { ...state, data: { ...state.data, adsNotCut: [], adVerdict: verdict } } as Adopted
+}
+
+const SLIVER_SECONDS = 0.5
+const TEXT_WINDOW_SECONDS = 2
+
+export function placeLeftAds(
+  verdict,
+  rows: CsvRow[],
+  adCuts: readonly Span[],
+  sponsorSegments: readonly { brand?: string | null; cut: boolean; delivered: Span | null }[],
+) {
+  if (verdict?.verdict !== "left") return verdict
+  const cuts = [...adCuts].sort((a, b) => a[0] - b[0])
+  const times = rows.map(r => [timestampToSeconds(r.startTime), timestampToSeconds(r.endTime)])
+  return {
+    ...verdict,
+    segments: verdict.segments.map(s => {
+      const inside = cuts.filter(([a, b]) => a < s.end && b > s.start)
+      const cutSeconds = inside.reduce((t, [a, b]) => t + Math.min(b, s.end) - Math.max(a, s.start), 0)
+      const laterCut = inside.length
+        ? {
+            spans: inside,
+            brands: sponsorSegments
+              .filter(p => p.cut && p.delivered && inside.some(([a, b]) => p.delivered![0] < b && p.delivered![1] > a))
+              .map(p => p.brand)
+              .filter(Boolean),
+          }
+        : undefined
+      const range = s.end - s.start - cutSeconds > SLIVER_SECONDS ? clampToCuts(s.start, s.end, cuts) : null
+      if (!range) return { ...s, lines: null, laterCut }
+      const start = shiftSeconds(range[0], cuts)!
+      const end = shiftSeconds(range[1], cuts)!
+      const byText = times.flatMap(([a, b], i) =>
+        s.texts.includes(rows[i].text) && a < end + TEXT_WINDOW_SECONDS && b > start - TEXT_WINDOW_SECONDS ? [i] : [],
+      )
+      const byTime = times.flatMap(([a, b], i) => ((a + b) / 2 > start && (a + b) / 2 < end ? [i] : []))
+      const over = byText.length ? byText : byTime
+      if (!over.length) return laterCut ? { ...s, lines: null, laterCut } : s
+      const [first, last] = [over[0], over.at(-1)!]
+      return {
+        ...s,
+        lines: [first + 1, last + 1],
+        start: times[first][0],
+        end: times[last][1],
+        texts: rows.slice(first, last + 1).map(r => r.text),
+        ...(laterCut && { laterCut }),
+      }
+    }),
+  }
+}
 
 export function sponsorFacts({
   sponsors,

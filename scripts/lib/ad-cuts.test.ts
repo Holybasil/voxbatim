@@ -852,6 +852,20 @@ describe("cutSentences", () => {
     assert.ok(!warned.sentences.some(s => /Every time we start/.test(s.text)))
   })
 
+  it("keeps a line whisper gave no length when no cut touches it", () => {
+    const zero = [
+      { start: 0, end: 4, text: "Hello there." },
+      { start: 4, end: 9, text: "This ad is here." },
+      { start: 9, end: 12, text: "We are back." },
+      { start: 20, end: 20, text: "Yeah." },
+      { start: 20, end: 22, text: "Right." },
+    ]
+    const out = cutSentences(zero, [false, true, false, false, false], [[4, 9]], null)
+
+    assert.deepEqual(out.warnings, [])
+    assert.ok(out.sentences.some(s => s.text === "Yeah."))
+  })
+
   it("feeds checkSeams lines it can call continuous", () => {
     assert.deepEqual(
       checkSeams(result.kept, cuts, MASTER).map(s => s.status),
