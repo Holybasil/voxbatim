@@ -8,6 +8,7 @@ import {
   parkRefusals,
   parkedBranch,
   parkedListChange,
+  publishOutcome,
   pushRefusals,
   releaseStrays,
   releasedList,
@@ -232,5 +233,97 @@ describe("parkRefusals", () => {
     assert.match(parkRefusals({ ...ready, held: holdBranch(slug) })[0], /already held/)
     assert.match(parkRefusals({ ...ready, parkedExists: true })[0], new RegExp(parkedBranch(slug)))
     assert.match(parkRefusals({ ...ready, files: [] })[0], /no uncommitted files/)
+  })
+})
+
+describe("publishOutcome", () => {
+  const pushed = { code: 0, out: "pushed: a83d3a6 feat(content): add Myles Palmer → origin/main" }
+  const behind = { code: 2, out: "not pushed:\n- GitHub has 1 commits this checkout lacks; pull them first" }
+
+  it("is live when wait-live.ts printed live:", () => {
+    const live = { code: 0, out: "live: myles-palmer (the site serves b1c2d3e)" }
+    assert.deepEqual(publishOutcome({ slug, held: null, push: pushed, hold: null, live }), {
+      code: 0,
+      line: "Live: yes, the site serves b1c2d3e",
+    })
+  })
+
+  it("leaves the episode on main, holding nothing, when there is no repository to push to", () => {
+    const stays = {
+      code: 3,
+      out: "not pushed, and the episode stays on main: you cannot push to this checkout's origin",
+    }
+    assert.deepEqual(publishOutcome({ slug, held: null, push: stays, hold: null, live: null }), {
+      code: 3,
+      line: "Live: no, nothing to push to (you cannot push to this checkout's origin); the episode stays on main, and nothing is wrong",
+    })
+  })
+
+  it("holds the episode when the push was refused, and says why", () => {
+    const hold = {
+      code: 0,
+      out: "held: a83d3a6 feat(content): add Myles Palmer → hold/myles-palmer, main is back at 9f8e7d6",
+    }
+    const r = publishOutcome({ slug, held: null, push: behind, hold, live: null })
+    assert.equal(r.code, 2)
+    assert.equal(
+      r.line,
+      "Live: no, not pushed (GitHub has 1 commits this checkout lacks; pull them first); held on hold/myles-palmer, so main no longer has it",
+    )
+  })
+
+  it("holds the episode when the push itself failed", () => {
+    const failed = { code: 1, out: "✗ git push failed: fatal: unable to access" }
+    const hold = { code: 0, out: "held: a83d3a6 x → hold/myles-palmer, main is back at 9f8e7d6" }
+    const r = publishOutcome({ slug, held: null, push: failed, hold, live: null })
+    assert.equal(r.code, 2)
+    assert.match(r.line, /not pushed \(git push failed: fatal: unable to access\); held on hold\/myles-palmer/)
+  })
+
+  it("says the commit is still on main when it could not be held either", () => {
+    const hold = { code: 2, out: "not held:\n- branch hold/myles-palmer already exists" }
+    const r = publishOutcome({ slug, held: null, push: behind, hold, live: null })
+    assert.equal(r.code, 2)
+    assert.match(
+      r.line,
+      /; not held either \(branch hold\/myles-palmer already exists\), the commit is still on local main$/,
+    )
+  })
+
+  it("does not hold an episode that is already held, and names its branch", () => {
+    const refused = {
+      code: 2,
+      out: "not pushed:\n- this episode is held on hold/myles-palmer; fix it there, then put it back on main with hold-night.ts --release",
+    }
+    const r = publishOutcome({ slug, held: "hold/myles-palmer", push: refused, hold: null, live: null })
+    assert.equal(r.code, 2)
+    assert.match(r.line, /; the episode is already on hold\/myles-palmer$/)
+  })
+
+  for (const [code, reason] of [
+    [1, "origin/main has no public/podcast-folder/myles-palmer/"],
+    [2, "not live after 15 minutes: myles-palmer (the site serves 9f8e7d6); see the deployment on Vercel"],
+  ] as const)
+    it(`says it was pushed but not confirmed live when wait-live.ts exits ${code}`, () => {
+      const live = { code, out: `✗ ${reason}` }
+      const r = publishOutcome({ slug, held: null, push: pushed, hold: null, live })
+      assert.equal(r.code, 4)
+      assert.equal(r.line, `Live: not confirmed, pushed to origin/main; wait-live.ts exited ${code} (${reason})`)
+    })
+
+  it("says the site was not checked when no site address is set", () => {
+    const live = { code: 0, out: "no NEXT_PUBLIC_SITE_ORIGIN set: pushed, but whether it is live was not checked" }
+    const r = publishOutcome({ slug, held: null, push: pushed, hold: null, live })
+    assert.deepEqual(r, {
+      code: 4,
+      line: "Live: not checked, pushed to origin/main; no NEXT_PUBLIC_SITE_ORIGIN is set, so nothing looked at the site",
+    })
+  })
+
+  it("is not confirmed live when wait-live.ts exits 0 without saying live:", () => {
+    const live = { code: 0, out: "something else" }
+    const r = publishOutcome({ slug, held: null, push: pushed, hold: null, live })
+    assert.equal(r.code, 4)
+    assert.match(r.line, /wait-live\.ts exited 0 \(something else\)$/)
   })
 })

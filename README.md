@@ -311,7 +311,7 @@ The Claude desktop app can run a prompt by itself at a set time every day: a [sc
 - **Topics close to my goals**: AI and building software, product thinking, how people experience software. Best of all where they meet: engineers who think about product.
 - **Clear, natural conversation at a moderate pace**, good for shadowing. No crosstalk, music-heavy shows or scripted narration.
 - **An accent I can follow well enough to shadow.** For now, American is the easiest for me.
-- **The shorter of two that fit equally well.** Adding an episode costs time and tokens by its length, and I only shadow 3 to 5 minutes of it.
+- **The shorter of two that fit equally well.** Adding an episode costs time and tokens by its length, and I read and shadow only some of its sentences.
 - **At least two of the three from my core shows**, the ones marked `core` in shows.json.
 
 An episode I never want to see again goes into [`declined.json`](.claude/routine/declined.json), and candidates.ts never offers it again. An entry looks like this, with a made-up show:

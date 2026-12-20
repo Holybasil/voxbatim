@@ -28,14 +28,17 @@ import {
   keepsLocalBackup,
   lateStarts,
   mismatchJudgments,
+  missedContext,
   nextStep,
   placeLeftAds,
+  readContext,
   resumeState,
   retextBatch,
   retextResult,
   retimeSignals,
   reviewPicks,
   runawayJudgment,
+  selectedRecord,
   sponsorFacts,
   sponsorsToCut,
   strayEntries,
@@ -45,7 +48,7 @@ import {
   unsettled,
   withoutTail,
 } from "./lib/add-episode.ts"
-import { TRANSCRIPT_FILE, parseTtml, servedWords } from "./lib/apple-transcript.ts"
+import { TRANSCRIPT_FILE, parseTtml, sameDelivery, servedWords } from "./lib/apple-transcript.ts"
 import { formatTokens } from "./lib/claude-cli.ts"
 import { readCsv, writeCsv } from "./lib/csv.ts"
 import { appPosition, sentenceLengthPer10Min } from "./lib/decode-runaway.ts"
@@ -53,7 +56,7 @@ import { type DroppedFill, renderCaptionsReport, renderNightReport } from "./lib
 import { parseAppleUrl } from "./lib/feed.ts"
 import { parkedBranch } from "./lib/night-push.ts"
 import { LOCAL_BACKUP, isCommitted, isConfigured } from "./lib/r2.ts"
-import { appleCheck } from "./lib/retime-captions.ts"
+import { appleOff } from "./lib/retime-captions.ts"
 import type { Span } from "./lib/silence.ts"
 import { SPONSORS_FILE, appleSentencesOutside } from "./lib/sponsor-segments.ts"
 import { timestampToSeconds } from "./lib/vtt-to-sentences.ts"
@@ -165,6 +168,22 @@ const stopAfterAt = process.argv.indexOf("--stop-after")
 const stopAfter = stopAfterAt === -1 ? null : process.argv[stopAfterAt + 1]
 if (stopAfterAt !== -1 && !STEPS.includes(stopAfter!)) fail(`--stop-after needs one of: ${STEPS.join(", ")}`)
 
+function writeSelected(names: { url: string; title?: string; show?: string }) {
+  const night = process.env.VOXBATIM_NIGHT_DIR
+  if (!night) return
+  mkdirSync(night, { recursive: true })
+  const path = join(night, "selected.json")
+  const prev = existsSync(path) ? JSON.parse(readFileSync(path, "utf-8")) : null
+  writeFileSync(path, `${JSON.stringify(selectedRecord(prev, { ...names, now: now() }), null, 2)}\n`)
+}
+
+function episodeNames(s: string) {
+  const metaPath = join(OUT_ROOT, s, "index.json")
+  if (!existsSync(metaPath)) return {}
+  const entry = JSON.parse(readFileSync(join(OUT_ROOT, "index.json"), "utf-8")).find(e => e.slug === s)
+  return { title: JSON.parse(readFileSync(metaPath, "utf-8")).name, show: entry?.publisher ?? "" }
+}
+
 let slug: string
 let state: RunState
 let runDir: string
@@ -178,11 +197,13 @@ if (/^https?:\/\//.test(arg)) {
   mkdirSync(RUNS, { recursive: true })
   const ingestLog = join(RUNS, `ingest-${process.pid}.log`)
   const startedAt = now()
+  writeSelected({ url: arg })
   progress("ingest")
   const r = await run("node", ["scripts/ingest.ts", arg], ingestLog)
   const signals = ingestSignals(r.out)
   if (!signals.slug) fail(`ingest stopped before it chose a slug:\n${tail(r.out)}`)
   slug = signals.slug
+  writeSelected({ url: arg, ...episodeNames(slug) })
   runDir = join(RUNS, slug)
   mkdirSync(runDir, { recursive: true })
   for (const f of [AD_CHECK_FILE, AD_PROPOSAL_FILE]) rmSync(join(runDir, f), { force: true })
@@ -255,7 +276,9 @@ mkdirSync(nightDir, { recursive: true })
 const reportPath = join(nightDir, "report.md")
 const captionsReportPath = join(nightDir, "captions.md")
 const summaryPath = join(nightDir, "summary.json")
+const readPath = join(nightDir, "read.md")
 rmSync(summaryPath, { force: true })
+rmSync(readPath, { force: true })
 const env = ["--env-file=.env.local"]
 const readJson = (p: string) => JSON.parse(readFileSync(p, "utf-8"))
 const applyRetextBatch = (batchPath: string, logName: string) =>
@@ -638,6 +661,9 @@ function nightFacts() {
   const captions = existsSync(captionsPath) ? readJson(captionsPath).episodes[0] : null
   const [m, d, y] = (entry.date ?? "").split("/")
   const sponsors = state.steps.sponsors ? sponsorFacts(sponsorsFacts(meta)) : null
+  const apple = existsSync(applePath)
+    ? appleOff(lines, servedWords(parseTtml(readFileSync(applePath, "utf-8")), meta.adCuts ?? []), { skip: fromApple })
+    : null
   return {
     date: state.date,
     show: entry.publisher ?? "",
@@ -667,11 +693,7 @@ function nightFacts() {
     trim: state.data.trim ?? { head: 0, tail: 0, trimmed: false, heldBack: [] },
     unheardTail: state.data.tail ?? null,
     retime: state.data.retime ?? null,
-    apple: existsSync(applePath)
-      ? appleCheck(lines, servedWords(parseTtml(readFileSync(applePath, "utf-8")), meta.adCuts ?? []), {
-          skip: fromApple,
-        })
-      : null,
+    apple: apple && { ...apple, sameDelivery: sameDelivery(apple) },
     words: {
       timed: wordsFile ? offsetsByRow(lines, wordsFile).filter(Boolean).length : 0,
       apple: fromApple.filter(Boolean).length,
@@ -724,6 +746,29 @@ const pending = Object.entries(state.steps)
   .filter(([, s]) => s.status === "needs-judgment" || s.status === "failed")
   .map(([n, s]) => ({ step: n, status: s.status, judgments: s.judgments ?? [], notes: s.notes ?? [] }))
 
+function readFileText() {
+  if (!existsSync(join(dir, "index.csv"))) return null
+  const rows = readCsv(join(dir, "index.csv"))
+  const translations = existsSync(join(dir, TRANSLATION_FILE)) ? readJson(join(dir, TRANSLATION_FILE)).translations : {}
+  const missed =
+    state.data.commit || !state.data.commitBlockers?.length
+      ? []
+      : (state.data.heardStretches ?? []).filter(s => uncaptionedSpeech(rows, [s]).length)
+  const applePath = join(dir, TRANSCRIPT_FILE)
+  const served =
+    missed.length && existsSync(applePath)
+      ? servedWords(parseTtml(readFileSync(applePath, "utf-8")), readJson(join(dir, "index.json")).adCuts ?? [])
+      : null
+  const parts = [
+    readContext(rows, translations, state.data.read ?? []),
+    missedContext(rows, translations, served, missed),
+  ]
+  return parts.filter(Boolean).join("\n") || null
+}
+
+const readMd = readFileText()
+if (readMd) writeFileSync(readPath, readMd)
+
 const summary = {
   slug,
   status: state.data.commit ? "committed" : pending.length ? pending[0].status : "waiting",
@@ -737,6 +782,7 @@ const summary = {
     zh: p.zh,
     reasons: p.reasons,
   })),
+  readFile: readMd ? readPath : null,
   notes: Object.entries(state.steps).flatMap(([n, s]) => (s.notes ?? []).map(note => `${n}: ${note}`)),
   report: reportPath,
   captionsReport: existsSync(captionsReportPath) ? captionsReportPath : null,

@@ -302,14 +302,10 @@ describe("renderNightReport", () => {
   })
 
   it("leaves a marked slot for each part only Claude can write", () => {
-    for (const slot of [
-      "<!-- Claude: status,",
-      "<!-- Claude: shadowing,",
-      "<!-- Claude: reading,",
-      "<!-- Claude: live,",
-    ])
+    for (const slot of ["<!-- Claude: status,", "<!-- Claude: reading,", "<!-- Claude: live, what publish-night.ts"])
       assert.ok(report.includes(slot), slot)
-    assert.equal(report.match(/<!-- Claude: [^>]+-->/g)!.length, 4)
+    assert.equal(report.match(/<!-- Claude: [^>]+-->/g)!.length, 3)
+    assert.doesNotMatch(report, /shadowing/i)
   })
 
   it("ends with how to pick the night up again, from the pointer every night folder is reached through", () => {
@@ -513,32 +509,49 @@ describe("renderNightReport", () => {
     assert.match(renderNightReport({ ...facts, retime: null }), /\*\*retime\*\*: did not run \(no word times\)/)
   })
 
-  it("compares every line it can place against Apple's start for it, and lists each one more than a second off", () => {
+  it("compares every line it can place against Apple's start for it, and lists each one the filter kept", () => {
     const off = [
-      { line: 71, startTime: "00:05:33.160", deltaMs: 2740, text: "I love this." },
-      { line: 166, startTime: "00:12:37.100", deltaMs: -1320, text: "I kind of like this idea." },
+      { line: 71, startTime: "00:05:33.160", deltaMs: 7740, text: "I love this." },
+      { line: 166, startTime: "00:12:37.100", deltaMs: -3320, text: "I kind of like this idea." },
     ]
-    const checked = renderNightReport({ ...facts, apple: { lines: 445, located: 337, medianMs: 200, off } })
+    const checked = renderNightReport({
+      ...facts,
+      apple: { lines: 445, located: 337, medianMs: 200, sameDelivery: true, off },
+    })
 
     assert.match(checked, /\*\*Against Apple\*\*: 337 of 445 lines placed in Apple's transcript/)
-    assert.match(checked, /starts a median 200ms apart; 2 more than 1s apart/)
-    assert.match(checked, /line 71 is 2\.74s early \(5:33\.2\) “I love this\.”/)
-    assert.match(checked, /line 166 is 1\.32s late \(12:37\.1\) “I kind of like this idea\.”/)
+    assert.match(
+      checked,
+      /starts a median 200ms apart; 2 at least 3s apart where Apple's own times run on evenly and the match is this very line: /,
+    )
+    assert.match(checked, /line 71 is 7\.74s early \(5:33\.2\) “I love this\.”/)
+    assert.match(checked, /line 166 is 3\.32s late \(12:37\.1\) “I kind of like this idea\.”/)
   })
 
-  it("says so when no line is more than a second off Apple", () => {
-    const checked = renderNightReport({ ...facts, apple: { lines: 445, located: 337, medianMs: 200, off: [] } })
+  it("says so when no line is 3 s or more off Apple", () => {
+    const checked = renderNightReport({
+      ...facts,
+      apple: { lines: 445, located: 337, medianMs: 200, sameDelivery: true, off: [] },
+    })
 
-    assert.match(checked, /starts a median 200ms apart; none more than 1s apart/)
+    assert.match(
+      checked,
+      /starts a median 200ms apart; none at least 3s apart \(not counting lines where Apple's own times break or the match is another line\)/,
+    )
   })
 
-  it("refuses to compare against an Apple transcript on another timeline, rather than listing every line as off", () => {
-    const off = [{ line: 1, startTime: "00:00:01.000", deltaMs: 21740, text: "Welcome back." }]
-    const elsewhere = renderNightReport({ ...facts, apple: { lines: 375, located: 4, medianMs: 21740, off } })
+  it("refuses to compare against an Apple transcript of another version of the audio, listing no line", () => {
+    const off = [{ line: 94, startTime: "00:05:09.000", deltaMs: 22209, text: "Practice makes perfect." }]
+    const elsewhere = renderNightReport({
+      ...facts,
+      apple: { lines: 542, located: 18, medianMs: 272, sameDelivery: false, off },
+    })
 
-    assert.match(elsewhere, /\*\*Against Apple\*\*: Apple's transcript is on another timeline/)
-    assert.match(elsewhere, /median 21\.74s/)
-    assert.doesNotMatch(elsewhere, /line 1 is/)
+    assert.match(
+      elsewhere,
+      /\*\*Against Apple\*\*: Apple's transcript is of another version of the audio \(only 18 of 542 lines match, 3%, starts a median 0\.27s apart\), so nothing was compared/,
+    )
+    assert.doesNotMatch(elsewhere, /line 94/)
   })
 
   it("says nothing was compared without an Apple transcript", () => {

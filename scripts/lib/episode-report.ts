@@ -1,13 +1,11 @@
 import { formatTokens } from "./claude-cli.ts"
-import { APPLE_OFF_SECONDS } from "./retime-captions.ts"
+import { APPLE_REPORT_SECONDS } from "./retime-captions.ts"
 import { timestampToSeconds } from "./vtt-to-sentences.ts"
 
 export const CLAUDE_SLOTS = {
   status: "<!-- Claude: status, one sentence on how far it got and what stopped it -->",
-  shadowing:
-    "<!-- Claude: shadowing, a clearly spoken 3–5 minute stretch near the start: its start and end times and a one-sentence summary -->",
   reading: "<!-- Claude: reading, what the translation, fragment and seam lines showed and what you did about it -->",
-  live: "<!-- Claude: live, whether the episode went live (what push-night.ts and wait-live.ts printed) -->",
+  live: "<!-- Claude: live, what publish-night.ts printed after “Live:” on its last line, and whether a reminder is set -->",
 }
 
 const APPLE_VERDICT = { agrees: "Apple agrees", disagrees: "Apple disagrees", none: "no Apple transcript" }
@@ -344,18 +342,18 @@ export function renderNightReport(f) {
         : "none moved more than 3s")
   const appleLine = !f.apple
     ? "no Apple transcript, not compared"
-    : f.apple.medianMs > APPLE_OFF_SECONDS * 1000
-      ? `Apple's transcript is on another timeline (only ${f.apple.located} lines placed, starts a median ${(f.apple.medianMs / 1000).toFixed(2)}s apart), so nothing was compared`
+    : !f.apple.sameDelivery
+      ? `Apple's transcript is of another version of the audio (only ${f.apple.located} of ${f.apple.lines} lines match, ${Math.round((f.apple.located / (f.apple.lines || 1)) * 100)}%, starts a median ${(f.apple.medianMs / 1000).toFixed(2)}s apart), so nothing was compared`
       : `${f.apple.located} of ${f.apple.lines} lines placed in Apple's transcript (lines under three words, and openings repeated nearby, are left out), starts a median ${f.apple.medianMs}ms apart; ` +
         (f.apple.off.length
-          ? `${f.apple.off.length} more than ${APPLE_OFF_SECONDS}s apart: ` +
+          ? `${f.apple.off.length} at least ${APPLE_REPORT_SECONDS}s apart where Apple's own times run on evenly and the match is this very line: ` +
             f.apple.off
               .map(
                 l =>
                   `line ${l.line} is ${(Math.abs(l.deltaMs) / 1000).toFixed(2)}s ${l.deltaMs > 0 ? "early" : "late"} (${clock(timestampToSeconds(l.startTime))}) “${l.text}”`,
               )
               .join("; ")
-          : `none more than ${APPLE_OFF_SECONDS}s apart`)
+          : `none at least ${APPLE_REPORT_SECONDS}s apart (not counting lines where Apple's own times break or the match is another line)`)
   const commit = f.commit ? `${f.commit}` : `not committed: ${f.commitBlockers.join("; ")}`
   return [
     `# Tonight's episode, ${f.date}`,
@@ -369,10 +367,6 @@ export function renderNightReport(f) {
     "## Status",
     "",
     CLAUDE_SLOTS.status,
-    "",
-    "## Today's shadowing",
-    "",
-    CLAUDE_SLOTS.shadowing,
     "",
     "## Checks",
     "",

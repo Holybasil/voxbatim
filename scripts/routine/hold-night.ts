@@ -223,7 +223,7 @@ if (release) {
   delete state.data.held
   saveState()
   console.log(
-    `back on main: ${listed}${base === head ? "" : `, as one commit ${state.data.commit}`}. Run push-night.ts next; ${branchName} can be deleted once that is confirmed`,
+    `back on main: ${listed}${base === head ? "" : `, as one commit ${state.data.commit}`}. Run publish-night.ts next; ${branchName} can be deleted once that is confirmed`,
   )
   process.exit(0)
 }

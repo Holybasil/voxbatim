@@ -193,6 +193,9 @@ export const APPLE_DURATION_TOLERANCE = 2
 export const SAME_DELIVERY_MIN_SHARE = 0.4
 export const SAME_DELIVERY_MAX_MEDIAN_MS = 500
 
+export const sameDelivery = ({ lines, located, medianMs }: { lines: number; located: number; medianMs: number }) =>
+  (lines ? located / lines : 0) >= SAME_DELIVERY_MIN_SHARE && medianMs <= SAME_DELIVERY_MAX_MEDIAN_MS
+
 export function deliveryProblem(
   apple,
   meta,
@@ -208,8 +211,9 @@ export function deliveryProblem(
     ...r,
     startTime: secondsToTimestamp(timestampToSeconds(r.startTime) + (perRow[i]?.[0] ?? 0) / 1000),
   }))
-  const { lines, located, medianMs } = appleCheck(opened, servedWords(apple, meta.adCuts ?? []))
+  const check = appleCheck(opened, servedWords(apple, meta.adCuts ?? []))
+  if (sameDelivery(check)) return null
+  const { lines, located, medianMs } = check
   const share = lines ? located / lines : 0
-  if (share >= SAME_DELIVERY_MIN_SHARE && medianMs <= SAME_DELIVERY_MAX_MEDIAN_MS) return null
   return `Apple's TTML states no audio length; only ${Math.round(share * 100)}% of the lines match the captions, median ${(medianMs / 1000).toFixed(2)}s apart, not the same delivery`
 }

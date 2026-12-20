@@ -83,3 +83,54 @@ export function holdRefusals({ slug, branch, commit, ahead, holdExists }) {
     )
   return reasons
 }
+
+interface StepRun {
+  code: number
+  out: string
+}
+
+const reasonsOf = (out: string) => {
+  const lines = out.split("\n").map(l => l.trim())
+  const listed = lines.filter(l => l.startsWith("- ")).map(l => l.slice(2))
+  if (listed.length) return listed.join("; ")
+  const failed = lines.filter(l => l.startsWith("✗ ")).map(l => l.slice(2))
+  return failed.length ? failed.join("; ") : (lines.filter(Boolean).at(-1) ?? "no output")
+}
+
+export function publishOutcome({
+  slug,
+  held,
+  push,
+  hold,
+  live,
+}: {
+  slug: string
+  held: string | null
+  push: StepRun
+  hold: StepRun | null
+  live: StepRun | null
+}) {
+  if (push.code === 3) {
+    const why = push.out.match(/stays on main: (.+)$/m)?.[1] ?? reasonsOf(push.out)
+    return { code: 3, line: `Live: no, nothing to push to (${why}); the episode stays on main, and nothing is wrong` }
+  }
+  if (push.code !== 0) {
+    const notPushed = `Live: no, not pushed (${reasonsOf(push.out)})`
+    if (held) return { code: 2, line: `${notPushed}; the episode is already on ${held}` }
+    if (hold?.code === 0)
+      return { code: 2, line: `${notPushed}; held on ${holdBranch(slug)}, so main no longer has it` }
+    return {
+      code: 2,
+      line: `${notPushed}; not held either (${hold ? reasonsOf(hold.out) : "hold-night.ts did not run"}), the commit is still on local main`,
+    }
+  }
+  const served = live?.code === 0 ? live.out.match(/^live: \S+ \(the site serves (\w+)\)$/m) : null
+  if (served) return { code: 0, line: `Live: yes, the site serves ${served[1]}` }
+  if (live?.code === 0 && /^no NEXT_PUBLIC_SITE_ORIGIN set/m.test(live.out))
+    return {
+      code: 4,
+      line: "Live: not checked, pushed to origin/main; no NEXT_PUBLIC_SITE_ORIGIN is set, so nothing looked at the site",
+    }
+  const why = live ? `wait-live.ts exited ${live.code} (${reasonsOf(live.out)})` : "wait-live.ts did not run"
+  return { code: 4, line: `Live: not confirmed, pushed to origin/main; ${why}` }
+}

@@ -4,7 +4,8 @@
  * Usage:
  *   node scripts/routine/push-night.ts <slug> [--dry-run]
  *
- * Checks and pushes the night's episode. `wait-live.ts <slug>` then says when the site has it.
+ * Checks and pushes the night's episode. `publish-night.ts <slug>` runs it, then `wait-live.ts <slug>`, which says
+ * when the site has it.
  *
  * Exit: 0 pushed, or would be · 1 failed · 2 refused, with the reasons · 3 there is no `origin` this
  * checkout may push to, so the episode stays on main and nothing is wrong.
@@ -76,6 +77,4 @@ if (dryRun) {
 
 const push = spawnSync("git", ["push", "origin", "main"], { encoding: "utf-8" })
 if (push.error || push.status !== 0) fail(`git push failed: ${(push.stderr || push.error?.message || "").trim()}`)
-console.log(
-  `pushed: ${listed} → origin/main. Not live yet: run node --env-file-if-exists=.env.local scripts/wait-live.ts ${slug} next`,
-)
+console.log(`pushed: ${listed} → origin/main`)

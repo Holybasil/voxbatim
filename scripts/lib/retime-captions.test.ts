@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { appleAgrees, appleCheck, largeMoves, retimeCaptions } from "./retime-captions.ts"
+import { appleAgrees, appleCheck, appleOff, largeMoves, retimeCaptions } from "./retime-captions.ts"
 import type { Sentence } from "./vtt-to-sentences.ts"
 import { secondsToTimestamp, timestampToSeconds } from "./vtt-to-sentences.ts"
 
@@ -263,7 +263,6 @@ describe("appleCheck", () => {
       lines: 2,
       located: 2,
       medianMs: 2500,
-      off: [{ line: 1, startTime: "00:00:10.000", deltaMs: 2500, text: "And so you can switch." }],
     })
   })
 
@@ -296,7 +295,6 @@ describe("appleCheck", () => {
     )
 
     assert.equal(result.located, 1)
-    assert.deepEqual(result.off, [])
     assert.equal(result.medianMs, 300)
   })
 
@@ -304,5 +302,91 @@ describe("appleCheck", () => {
     const result = appleCheck([line(5, 8, "Far away words.")], apple("far@40.0 away@40.3 words.@40.6"))
 
     assert.equal(result.located, 0)
+  })
+})
+
+describe("appleOff", () => {
+  const spaced = (text: string, from: number, step = 0.3) =>
+    text.split(" ").map((t, i) => ({ text: t, start: from + i * step, end: from + i * step + 0.2 }))
+  const lines = [
+    line(0, 5, "We started with the basics."),
+    line(5, 17, "It depends on what you mean."),
+    line(17, 20, "And then we moved on."),
+  ]
+
+  it("lists a line 3 s or more off Apple when Apple's own times around it run on evenly", () => {
+    const words = [
+      ...spaced("We started with the basics.", 0.1),
+      ...spaced("It depends on what you mean.", 12.7),
+      ...spaced("And then we moved on.", 17.1),
+    ]
+    const r = appleOff(lines, words)
+    assert.deepEqual(
+      r.off.map(l => [l.line, l.deltaMs]),
+      [[2, 7700]],
+    )
+    assert.equal(r.located, 3)
+  })
+
+  it("leaves out a line where Apple stacked words on one instant", () => {
+    const words = [
+      ...spaced("We started with the basics.", 0.1),
+      ...spaced("It depends on what you mean.", 12.7, 0.01),
+      ...spaced("And then we moved on.", 17.1),
+    ]
+    assert.deepEqual(appleOff(lines, words).off, [])
+  })
+
+  it("leaves out a line where Apple breaks off for more than 3 s inside its opening words", () => {
+    const words = [
+      ...spaced("We started with the basics.", 0.1),
+      { text: "It", start: 12.7, end: 12.9 },
+      ...spaced("depends on what you mean.", 16.0),
+      ...spaced("And then we moved on.", 17.6),
+    ]
+    assert.deepEqual(appleOff(lines, words).off, [])
+  })
+
+  it("leaves out a line Apple runs backwards around", () => {
+    const words = [
+      ...spaced("We started with the basics.", 0.1),
+      ...spaced("It depends on what you mean.", 12.7),
+      ...spaced("And then we moved on.", 17.1),
+    ]
+    words[8].start = 12.0
+    assert.deepEqual(appleOff(lines, words).off, [])
+  })
+
+  it("leaves out a line whose opening Apple has only where another caption line says it", () => {
+    const echo = [line(20, 24, "What do we want the world to see?"), line(24, 25, "What do we want?")]
+    const words = spaced("what do we want the world to see?", 20.1)
+    const r = appleOff(echo, words)
+    assert.equal(r.located, 2)
+    assert.deepEqual(r.off, [])
+  })
+
+  it("leaves out a line too few of whose words follow where Apple was matched", () => {
+    const strayLines = [
+      line(0, 5, "We started with the basics."),
+      line(5, 17, "It depends on the moment, the season, the weather, the town, the mood."),
+      line(17, 20, "And then we moved on."),
+    ]
+    const words = [
+      ...spaced("We started with the basics.", 0.1),
+      ...spaced("It depends on the moment entirely, honestly, I think so.", 12.7),
+      ...spaced("And then we moved on.", 17.1),
+    ]
+    assert.deepEqual(appleOff(strayLines, words).off, [])
+  })
+
+  it("does not list lines between 1 and 3 s off", () => {
+    const words = [
+      ...spaced("We started with the basics.", 0.1),
+      ...spaced("It depends on what you mean.", 7.9),
+      ...spaced("And then we moved on.", 17.1),
+    ]
+    const r = appleOff(lines, words)
+    assert.deepEqual(r.off, [])
+    assert.equal(r.located, 3)
   })
 })

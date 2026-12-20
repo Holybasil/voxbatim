@@ -10,6 +10,7 @@ import {
   jwtExpiry,
   parseEpisodeRef,
   parseTtml,
+  sameDelivery,
   servedWords,
   transcriptText,
   transcriptsURL,
@@ -328,5 +329,20 @@ describe("compileEnvironments", () => {
     assert.deepEqual(compileEnvironments({ PATH: "/bin" }, false), [{ PATH: "/bin" }])
     const chosen = { DEVELOPER_DIR: COMMAND_LINE_TOOLS }
     assert.deepEqual(compileEnvironments(chosen, true), [chosen])
+  })
+})
+
+describe("sameDelivery", () => {
+  it("takes an episode whose lines mostly place, close to Apple, as the same audio", () => {
+    assert.equal(sameDelivery({ lines: 461, located: 353, medianMs: 200 }), true)
+  })
+
+  it("refuses one where few lines place, however close those few are", () => {
+    assert.equal(sameDelivery({ lines: 542, located: 18, medianMs: 272 }), false)
+    assert.equal(sameDelivery({ lines: 558, located: 157, medianMs: 237 }), false)
+  })
+
+  it("refuses one shifted wholesale", () => {
+    assert.equal(sameDelivery({ lines: 375, located: 291, medianMs: 11840 }), false)
   })
 })

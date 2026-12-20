@@ -129,10 +129,13 @@ const normalize = word =>
     .replace(/’/g, "'")
     .replace(/[^\p{L}\p{N}']+/gu, "")
 
+const appleTokens = words => words.map(w => ({ start: w.start, word: normalize(w.text) })).filter(w => w.word)
+const spokenWords = (text: string) => text.split(/\s+/).map(normalize).filter(Boolean)
+
 export function appleAgrees(text, newStart, words, { tolerance = 0.75, span = 3 } = {}) {
-  const head = text.split(/\s+/).map(normalize).filter(Boolean).slice(0, span)
+  const head = spokenWords(text).slice(0, span)
   if (!head.length) return false
-  const apple = words.map(w => ({ start: w.start, word: normalize(w.text) })).filter(w => w.word)
+  const apple = appleTokens(words)
   return apple.some(
     (w, i) => Math.abs(w.start - newStart) <= tolerance && head.every((h, k) => apple[i + k]?.word === h),
   )
@@ -148,34 +151,103 @@ export const largeMoves = (moves, apple) =>
       apple: !apple ? "none" : appleAgrees(m.text, timestampToSeconds(m.to), apple) ? "agrees" : "disagrees",
     }))
 
-export const APPLE_OFF_SECONDS = 1
-
-export function appleCheck(sentences, words, { minWords = 3, span = 5, skip = [] as boolean[] } = {}) {
-  const apple = words.map(w => ({ start: w.start, word: normalize(w.text) })).filter(w => w.word)
-  const located: { line: number; startTime: string; deltaMs: number; text: string }[] = []
-  for (const [index, s] of sentences.entries()) {
-    if (skip[index]) continue
-    const spoken = s.text.split(/\s+/).map(normalize).filter(Boolean)
-    if (spoken.length < minWords) continue
+function placeInApple(sentences, apple, { minWords = 3, span = 5, skip = [] as boolean[] } = {}) {
+  const at: (number | null)[] = sentences.map((s, index) => {
+    if (skip[index]) return null
+    const spoken = spokenWords(s.text)
+    if (spoken.length < minWords) return null
     const head = spoken.slice(0, span)
     const start = timestampToSeconds(s.startTime)
-    const hits = apple.filter(
-      (w, i) => Math.abs(w.start - start) <= ALIGN.cueSeconds && head.every((h, k) => apple[i + k]?.word === h),
-    )
-    if (hits.length !== 1) continue
-    located.push({
-      line: index + 1,
-      startTime: s.startTime,
-      deltaMs: Math.round((hits[0].start - start) * 1000),
-      text: s.text,
-    })
-  }
+    const hits: number[] = []
+    for (const [i, w] of apple.entries())
+      if (Math.abs(w.start - start) <= ALIGN.cueSeconds && head.every((h, k) => apple[i + k]?.word === h)) hits.push(i)
+    return hits.length === 1 ? hits[0] : null
+  })
+  const located = at.flatMap((k, index) =>
+    k === null
+      ? []
+      : [
+          {
+            line: index + 1,
+            startTime: sentences[index].startTime,
+            deltaMs: Math.round((apple[k].start - timestampToSeconds(sentences[index].startTime)) * 1000),
+            text: sentences[index].text,
+          },
+        ],
+  )
   const spread = located.map(l => Math.abs(l.deltaMs)).sort((a, b) => a - b)
   return {
-    lines: sentences.length,
-    located: located.length,
-    medianMs: spread.length ? spread[Math.floor(spread.length / 2)] : 0,
-    off: located.filter(l => Math.abs(l.deltaMs) > APPLE_OFF_SECONDS * 1000),
+    at,
+    located,
+    summary: {
+      lines: sentences.length,
+      located: located.length,
+      medianMs: spread.length ? spread[Math.floor(spread.length / 2)] : 0,
+    },
+  }
+}
+
+export function appleCheck(sentences, words, options: { minWords?: number; span?: number; skip?: boolean[] } = {}) {
+  return placeInApple(sentences, appleTokens(words), options).summary
+}
+
+export const APPLE_REPORT_SECONDS = 3
+const NEIGHBOUR_LINES = 5
+const MATCH_SLACK_SECONDS = 1
+const BODY_MIN_SHARE = 0.8
+const BODY_EXTRA_WORDS = 3
+const STACK_WORDS = 4
+const STACK_SECONDS = 0.15
+const HEAD_GAP_WORDS = 8
+const HEAD_GAP_SECONDS = 3
+const BACK_SECONDS = 0.05
+
+function rightPlace(sentences, apple, at: (number | null)[], index: number) {
+  const k = at[index]!
+  const nearest = (step: number) => {
+    for (let j = index + step, n = 0; n < NEIGHBOUR_LINES && j >= 0 && j < at.length; j += step, n++)
+      if (at[j] !== null) return at[j]
+    return null
+  }
+  const prev = nearest(-1)
+  const next = nearest(1)
+  if ((prev !== null && prev >= k) || (next !== null && next <= k)) return false
+  const own = spokenWords(sentences[index].text)
+  const head = ` ${own.slice(0, 5).join(" ")} `
+  const appleStart = apple[k].start
+  const elsewhere = sentences.some(
+    (l, i) =>
+      i !== index &&
+      timestampToSeconds(l.startTime) - MATCH_SLACK_SECONDS <= appleStart &&
+      appleStart <= timestampToSeconds(l.endTime) + MATCH_SLACK_SECONDS &&
+      ` ${spokenWords(l.text).join(" ")} `.includes(head),
+  )
+  if (elsewhere) return false
+  const after = new Set(apple.slice(k, k + own.length + BODY_EXTRA_WORDS).map(w => w.word))
+  return Math.round((own.filter(t => after.has(t)).length / own.length) * 100) / 100 >= BODY_MIN_SHARE
+}
+
+function appleContinuous(apple, k: number, ownLength: number) {
+  const window = apple.slice(Math.max(0, k - 5), k + 11)
+  for (let j = 0; j + STACK_WORDS - 1 < window.length; j++)
+    if (window[j + STACK_WORDS - 1].start - window[j].start < STACK_SECONDS) return false
+  for (let j = 1; j < window.length; j++) if (window[j].start < window[j - 1].start - BACK_SECONDS) return false
+  for (let j = k + 1; j < k + Math.min(ownLength, HEAD_GAP_WORDS) && j < apple.length; j++)
+    if (apple[j].start - apple[j - 1].start > HEAD_GAP_SECONDS) return false
+  return true
+}
+
+export function appleOff(sentences, words, { skip = [] as boolean[] } = {}) {
+  const apple = appleTokens(words)
+  const { at, located, summary } = placeInApple(sentences, apple, { skip })
+  return {
+    ...summary,
+    off: located.filter(
+      l =>
+        Math.abs(l.deltaMs) >= APPLE_REPORT_SECONDS * 1000 &&
+        rightPlace(sentences, apple, at, l.line - 1) &&
+        appleContinuous(apple, at[l.line - 1]!, spokenWords(l.text).length),
+    ),
   }
 }
 

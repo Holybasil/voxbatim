@@ -12,14 +12,17 @@ import {
   keepsLocalBackup,
   lateStarts,
   mismatchJudgments,
+  missedContext,
   nextStep,
   placeLeftAds,
+  readContext,
   resumeState,
   retextBatch,
   retextResult,
   retimeSignals,
   reviewPicks,
   runawayJudgment,
+  selectedRecord,
   sponsorFacts,
   sponsorsToCut,
   strayEntries,
@@ -848,5 +851,141 @@ describe("placeLeftAds", () => {
     assert.equal(segment.end, mid)
     assert.deepEqual(segment.texts, [rows[at].text])
     assert.deepEqual(segment.laterCut, { spans: [[mid, end]], brands: ["Acme"] })
+  })
+})
+
+describe("selectedRecord", () => {
+  const url = "https://podcasts.apple.com/us/podcast/x/id1?i=2"
+
+  it("writes the url and the real time before the download, with no title or show yet", () => {
+    assert.deepEqual(selectedRecord(null, { url, now: "2026-12-20T13:05:00.123Z" }), {
+      url,
+      selectedAt: "2026-12-20T13:05:00Z",
+    })
+  })
+
+  it("adds title and show after the download and keeps the first selectedAt", () => {
+    const first = selectedRecord(null, { url, now: "2026-12-20T13:05:00Z" })
+    assert.deepEqual(selectedRecord(first, { url, title: "T", show: "S", now: "2026-12-20T13:30:00Z" }), {
+      url,
+      title: "T",
+      show: "S",
+      selectedAt: "2026-12-20T13:05:00Z",
+    })
+  })
+
+  it("starts over when the earlier record is for another episode", () => {
+    const other = { url: "https://podcasts.apple.com/us/podcast/y/id1?i=3", selectedAt: "2026-12-20T12:00:00Z" }
+    assert.equal(selectedRecord(other, { url, now: "2026-12-20T13:05:00Z" }).selectedAt, "2026-12-20T13:05:00Z")
+  })
+})
+
+describe("readContext", () => {
+  const rows = ["one", "two", "three", "four", "five", "six", "seven"].map((text, i) => ({
+    startTime: `00:00:${String(i * 10).padStart(2, "0")}.000`,
+    endTime: `00:00:${String(i * 10 + 9).padStart(2, "0")}.000`,
+    text,
+  }))
+  const translations = { one: "一", two: "二", three: "三", four: "四", five: "五", six: "六" }
+
+  it("gives each read line with two lines either side, their times, text and translation", () => {
+    const md =
+      readContext(rows, translations, [{ index: 3, start: 30, text: "four", reasons: ["translation-duplicate"] }]) ?? ""
+    assert.match(md, /## Line 4 · 0:30 · translation-duplicate/)
+    for (const n of [2, 3, 5, 6]) assert.match(md, new RegExp(`^- ${n} · `, "m"))
+    assert.match(md, /^- \*\*4 · 0:30 · four\*\*\n {2}四$/m)
+    assert.doesNotMatch(md, /^- 1 · /m)
+    assert.doesNotMatch(md, /^- 7 · /m)
+  })
+
+  it("stops at the file's edges and says when a line has no translation", () => {
+    const md =
+      readContext(rows, translations, [
+        { index: 0, start: 0, text: "one", reasons: ["fragment"] },
+        { index: 6, start: 60, text: "seven", reasons: ["ad-seam", "shortest"] },
+      ]) ?? ""
+    assert.match(md, /## Line 1 · 0:00 · fragment/)
+    assert.match(md, /## Line 7 · 1:00 · ad-seam, shortest/)
+    assert.match(md, /^- \*\*7 · 1:00 · seven\*\*\n {2}\(no translation\)$/m)
+  })
+
+  it("finds a line by its text when lines before it were added or removed since it was picked", () => {
+    const md =
+      readContext(rows.slice(1), translations, [{ index: 3, start: 30, text: "four", reasons: ["fragment"] }]) ?? ""
+    assert.match(md, /## Line 3 · 0:30 · fragment/)
+    assert.match(md, /^- \*\*3 · 0:30 · four\*\*$/m)
+  })
+
+  it("takes the nearest of several lines with the same text", () => {
+    const repeated = ["Yeah.", "a", "b", "c", "Yeah.", "d", "e"].map((text, i) => ({
+      startTime: `00:00:${String(i * 10).padStart(2, "0")}.000`,
+      endTime: `00:00:${String(i * 10 + 9).padStart(2, "0")}.000`,
+      text,
+    }))
+    const withoutB = repeated.filter(r => r.text !== "b")
+    const md = readContext(withoutB, {}, [{ index: 4, start: 40, text: "Yeah.", reasons: ["shortest"] }]) ?? ""
+    assert.match(md, /## Line 4 · 0:40 · shortest/)
+  })
+
+  it("does not take a line with the same text elsewhere for one that was merged away", () => {
+    const repeated = ["a", "Yeah.", "b", "Yeah."].map((text, i) => ({
+      startTime: `00:00:${String(i * 10).padStart(2, "0")}.000`,
+      endTime: `00:00:${String(i * 10 + 9).padStart(2, "0")}.000`,
+      text,
+    }))
+    const merged = repeated.filter((_, i) => i !== 1)
+    const md = readContext(merged, {}, [{ index: 1, start: 10, text: "Yeah.", reasons: ["fragment"] }]) ?? ""
+    assert.match(md, /## What was line 2 is no longer in the captions · fragment/)
+  })
+
+  it("says a picked line is gone, rather than failing, when the captions no longer have it", () => {
+    const md =
+      readContext(rows.slice(0, 5), translations, [{ index: 6, start: 60, text: "seven", reasons: ["shortest"] }]) ?? ""
+    assert.match(md, /## What was line 7 is no longer in the captions · shortest\n\n“seven”/)
+  })
+
+  it("returns null when nothing is to be read", () => {
+    assert.equal(readContext(rows, translations, []), null)
+  })
+})
+
+describe("missedContext", () => {
+  const row = (start, end, text) => ({ startTime: secondsToTimestamp(start), endTime: secondsToTimestamp(end), text })
+  const rows = [
+    row(3500, 3515, "Long before the stretch."),
+    row(3516, 3521, "Things will move much faster than..."),
+    row(3521, 3522, "Holy moly."),
+    row(3522, 3523, "Okay."),
+    row(3523, 3526, "I can't even comprehend what that looks like."),
+    row(3540, 3545, "Long after the stretch."),
+  ]
+  const translations = { "Holy moly.": "天哪。", "Okay.": "好。" }
+  const stretch = { line: 3, from: 3521.3, to: 3524.4, heard: "Oh, holy molly. Okay." }
+  const served = [
+    { start: 3519, end: 3519.4, text: "faster" },
+    { start: 3521.3, end: 3521.4, text: "Holy" },
+    { start: 3521.3, end: 3521.4, text: "moly." },
+    { start: 3528, end: 3528.2, text: "later" },
+    { start: 3600, end: 3600.2, text: "far" },
+  ]
+
+  it("gives each stretch with what whisper heard, Apple's words and the captions around it", () => {
+    const md = missedContext(rows, translations, served, [stretch]) ?? ""
+    assert.match(md, /^# Speech the captions may miss, blocking the commit \(1\)$/m)
+    assert.match(md, /^## Before line 3 · 58:41–58:44$/m)
+    assert.match(md, /^whisper on re-hearing this stretch: “Oh, holy molly\. Okay\.”$/m)
+    assert.match(md, /^Apple \(58:36–58:49\): “faster Holy moly\. later”$/m)
+    assert.match(md, /^- 3 · 58:41 · Holy moly\.\n {2}天哪。$/m)
+    assert.match(md, /^- 5 · 58:43 · I can't even comprehend what that looks like\.\n {2}\(no translation\)$/m)
+    assert.doesNotMatch(md, /Long before|Long after|far/)
+  })
+
+  it("says so when there is no Apple transcript, or Apple has no words there", () => {
+    assert.match(missedContext(rows, {}, null, [stretch]) ?? "", /^Apple: no Apple transcript$/m)
+    assert.match(missedContext(rows, {}, [], [stretch]) ?? "", /^Apple \(58:36–58:49\): no words here$/m)
+  })
+
+  it("returns null when nothing blocked the commit", () => {
+    assert.equal(missedContext(rows, translations, served, []), null)
   })
 })

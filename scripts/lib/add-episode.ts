@@ -470,3 +470,69 @@ export function sponsorFacts({
     }),
   }
 }
+
+export function selectedRecord(
+  prev: { url: string; selectedAt: string } | null,
+  { url, title, show, now }: { url: string; title?: string; show?: string; now: string },
+) {
+  const selectedAt = prev?.url === url ? prev.selectedAt : now.replace(/\.\d+Z$/, "Z")
+  return { url, ...(title === undefined ? {} : { title }), ...(show === undefined ? {} : { show }), selectedAt }
+}
+
+const READ_CONTEXT_LINES = 2
+const READ_MOVED_MAX_SECONDS = 2
+
+const captionItem = (rows: CsvRow[], translations: Record<string, string>, i: number, bold = false) => {
+  const line = `${i + 1} · ${clock(timestampToSeconds(rows[i].startTime))} · ${rows[i].text}`
+  return `- ${bold ? `**${line}**` : line}\n  ${translations[rows[i].text] ?? "(no translation)"}`
+}
+
+export function readContext(
+  rows: CsvRow[],
+  translations: Record<string, string>,
+  picks: { index: number; start: number; text: string; reasons: string[] }[],
+) {
+  if (!picks.length) return null
+  const sections = picks.map(pick => {
+    const away = (i: number) => Math.abs(timestampToSeconds(rows[i].startTime) - pick.start)
+    const index = rows.reduce(
+      (best, r, i) =>
+        r.text === pick.text && away(i) <= READ_MOVED_MAX_SECONDS && (best === -1 || away(i) < away(best)) ? i : best,
+      -1,
+    )
+    const reasons = pick.reasons.join(", ")
+    if (index === -1)
+      return `## What was line ${pick.index + 1} is no longer in the captions · ${reasons}\n\n“${pick.text}”`
+    const from = Math.max(0, index - READ_CONTEXT_LINES)
+    const to = Math.min(rows.length - 1, index + READ_CONTEXT_LINES)
+    const items: string[] = []
+    for (let i = from; i <= to; i++) items.push(captionItem(rows, translations, i, i === index))
+    const at = clock(timestampToSeconds(rows[index].startTime))
+    return `## Line ${index + 1} · ${at} · ${reasons}\n\n${items.join("\n")}`
+  })
+  return `# Lines to read (${picks.length})\n\n${sections.join("\n\n")}\n`
+}
+
+export function missedContext(
+  rows: CsvRow[],
+  translations: Record<string, string>,
+  served: { start: number; end: number; text: string }[] | null,
+  stretches: { line: number; from: number; to: number; heard: string }[],
+) {
+  if (!stretches.length) return null
+  const sections = stretches.map(s => {
+    const [from, to] = hearingWindow(s.from, s.to)
+    const span = `${clock(from)}–${clock(to)}`
+    const said = (served ?? []).filter(w => w.end > from && w.start < to).map(w => w.text)
+    const apple = !served
+      ? "Apple: no Apple transcript"
+      : `Apple (${span}): ${said.length ? `“${said.join(" ")}”` : "no words here"}`
+    const items = rows.flatMap((r, i) =>
+      timestampToSeconds(r.endTime) > from && timestampToSeconds(r.startTime) < to
+        ? [captionItem(rows, translations, i)]
+        : [],
+    )
+    return `## Before line ${s.line} · ${clock(s.from)}–${clock(s.to)}\n\nwhisper on re-hearing this stretch: “${s.heard}”\n${apple}\n\nCaptions (${span}):\n\n${items.join("\n")}`
+  })
+  return `# Speech the captions may miss, blocking the commit (${stretches.length})\n\n${sections.join("\n\n")}\n`
+}
