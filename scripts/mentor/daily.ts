@@ -135,7 +135,6 @@ import {
   DAY_SYSTEM,
   type Evidence,
   LESSON_SYSTEM,
-  PROFILE_SCHEMA,
   PROFILE_SYSTEM,
   type ProfileExpression,
   SUMMARY_SCHEMA,
@@ -156,6 +155,7 @@ import {
   mustTag,
   parseSenseKey,
   profileMessage,
+  profileSchema,
   questionFact,
   senseKey,
   shadowFact,
@@ -1356,10 +1356,15 @@ const planWeek = async (
     sounds: (ProfileOther & { id: string })[]
     habits: (ProfileOther & { id: string })[]
   } = { expressions: [], sounds: [], habits: [] }
+  const profileAnswers: { batch: number; answer: unknown }[] = []
   const batches = Math.max(Math.ceil(consumed.length / FACTS_MAX), toTag.length ? 1 : 0)
   for (let batch = 0; batch < batches; batch++) {
     const facts = consumed.slice(batch * FACTS_MAX, (batch + 1) * FACTS_MAX)
     const tagging = batch === batches - 1 ? toTag : []
+    const ofKind = kind =>
+      new Map([...nextProfile.values()].filter(entry => entry.kind === kind).map(entry => [entry.id, entry]))
+    const sounds = ofKind("pronunciation")
+    const habits = ofKind("habit")
     const answer = await ask(
       batches > 1 ? `profile ${batch + 1}/${batches}` : "profile",
       profileMessage({
@@ -1370,18 +1375,20 @@ const planWeek = async (
         facts,
         mustTag: tagging.map(key => ({ key, text: tagLine(key) })),
       }),
-      { systemPrompt: PROFILE_SYSTEM, jsonSchema: PROFILE_SCHEMA },
+      {
+        systemPrompt: PROFILE_SYSTEM,
+        jsonSchema: profileSchema({ soundIds: sounds.keys(), habitIds: habits.keys() }),
+      },
     )
-    const ofKind = kind =>
-      new Map([...nextProfile.values()].filter(entry => entry.kind === kind).map(entry => [entry.id, entry]))
     const checked = checkProfile(answer, {
       saved: savedKeys,
       facts: new Map(facts.map(fact => [fact.id, fact])),
       mustTag: new Set(tagging),
-      sounds: ofKind("pronunciation"),
-      habits: ofKind("habit"),
+      sounds,
+      habits,
     })
     for (const problem of checked.problems) say(`profile: ${problem}`)
+    if (checked.problems.length) profileAnswers.push({ batch: batch + 1, answer })
     for (const entry of checked.expressions) {
       if (rewrite && !tagging.includes(entry.key)) continue
       const id = expressionIds.get(entry.key) ?? randomUUID()
@@ -1727,6 +1734,7 @@ const planWeek = async (
     lessons: lessons.map(lesson => ({ id: randomUUID(), ...lesson })),
     profileWrites: [...profileWrites.values()],
     profileBatches: batches,
+    profileAnswers,
     tiers: [...tiers].map(([key, tier]) => {
       const at = key.lastIndexOf("\u0000")
       return { lemmaKey: key.slice(0, at), senseNo: Number(key.slice(at + 1)), tier }

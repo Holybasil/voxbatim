@@ -86,6 +86,23 @@ describe("appleFill", () => {
     assert.deepEqual(appleByRow(twice, written), [false, false, false, true, false])
   })
 
+  it("leaves a line untimed when Apple squeezed its words into almost no time (Google is cooking…, L839)", () => {
+    const squeezed = [row(0, 2, "Spans pile up."), row(2, 5, "Holy moly."), row(5, 7, "Then we moved on.")]
+    const file = { words: { "Spans pile up.": [0, 300, 600], "Then we moved on.": [0, 400, 800, 1200] } }
+    const served = [
+      ...said(["Spans", "pile", "up."], 0.2),
+      { text: "Holy", start: 4.9 },
+      { text: "moly.", start: 5.001 },
+      ...said(["Then", "we", "moved", "on."], 5.002, 0.001),
+    ]
+    const result = appleFill({ rows: squeezed, file, served })
+
+    assert.equal(result.ok, true)
+    assert.deepEqual(result.filled, [])
+    assert.equal(result.perRow[1], null)
+    assert.deepEqual(result.fromApple, [false, false, false])
+  })
+
   it("fills nothing when Apple's words do not cover the episode", () => {
     const result = appleFill({ rows, file: { words: {} }, served: said(["Something", "else", "entirely."], 0) })
 

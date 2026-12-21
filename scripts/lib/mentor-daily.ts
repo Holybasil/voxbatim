@@ -7,7 +7,7 @@ import { dayPicks } from "./day-picks.ts"
 import type { digestShadow, shadowCandidates, weekShadow } from "./shadow-digest.ts"
 import { SHADOW_WORDS_MAX } from "./shadow-digest.ts"
 
-export const DAILY_VERSION = 2
+export const DAILY_VERSION = 3
 export const SUMMARY_PARAGRAPHS = 3
 export { WEAKNESSES, WEAKNESS_NAMES }
 export const NEW_SOUND_LINES_MIN = 2
@@ -83,29 +83,39 @@ const object = (properties, required = Object.keys(properties)) => ({
 
 const CHANGE = { type: "string", enum: CHANGES }
 
-export const PROFILE_SCHEMA = object({
-  expressions: {
-    type: "array",
-    items: object({
-      key: string,
-      problem: { type: "string", enum: ["missed", "not_understood", "misread", "none"] },
-      weakness: { type: "string", enum: [...WEAKNESSES, "none"] },
-      confused_with: string,
-      change: CHANGE,
-      note_zh: string,
-      spoken: { type: "boolean" },
-      evidence: strings,
-    }),
-  },
-  sounds: {
-    type: "array",
-    items: object({ id: string, word: string, sound: string, note_zh: string, change: CHANGE, evidence: strings }),
-  },
-  habits: {
-    type: "array",
-    items: object({ id: string, note_zh: string, change: CHANGE, evidence: strings }),
-  },
-})
+const idOf = (ids: Iterable<string>) => ({ type: "string", enum: [...ids, "new"] })
+
+export const profileSchema = ({ soundIds, habitIds }: { soundIds: Iterable<string>; habitIds: Iterable<string> }) =>
+  object({
+    expressions: {
+      type: "array",
+      items: object({
+        key: string,
+        problem: { type: "string", enum: ["missed", "not_understood", "misread", "none"] },
+        weakness: { type: "string", enum: [...WEAKNESSES, "none"] },
+        confused_with: string,
+        change: CHANGE,
+        note_zh: string,
+        spoken: { type: "boolean" },
+        evidence: strings,
+      }),
+    },
+    sounds: {
+      type: "array",
+      items: object({
+        id: idOf(soundIds),
+        word: string,
+        sound: string,
+        note_zh: string,
+        change: CHANGE,
+        evidence: strings,
+      }),
+    },
+    habits: {
+      type: "array",
+      items: object({ id: idOf(habitIds), note_zh: string, change: CHANGE, evidence: strings }),
+    },
+  })
 
 export const lessonSchema = sentenceIds =>
   object({
@@ -219,7 +229,7 @@ The profile has three kinds of entries:
 Return only entries that are new or change, plus every expression in <must_tag>, each with a weakness other than none, its problem and a note (keep its note when nothing new is known).
 \`evidence\` lists the ids of the <new_facts> the entry rests on, exactly as written; nothing else counts, and only a <must_tag> expression may have none. An a: fact is weak evidence: it can support a judgement, never on its own make an expression not mastered.
 A right answer is evidence too: when they now get an expression right, soften its note or set its problem to none; when a later take reads a word clearly, the sound got better.
-Use only keys in <saved>. Keep an existing sound's or habit's id when you update it; "new" is only for one not in <profile>.
+Use only keys in <saved>. Keep an existing sound's or habit's id when you update it; one not in <profile> has the id "new", exactly that word, never one you make up.
 <goal> decides nothing here.
 Write note_zh in {{language}}, quoting English words as they are. ${NO_PHONETICS}`)
 
@@ -496,8 +506,9 @@ export const checkProfile = (answer, { saved, facts, mustTag = new Set(), sounds
   const others = <F extends string>(entries, existing, label: string, fields: F[]) => {
     const kept: ({ id: string | null; noteZh: string; change: string; evidence: Evidence[] } & Record<F, string>)[] = []
     for (const entry of entries ?? []) {
-      const where = `${label} ${entry.id === "new" ? `“${entry.note_zh}”` : entry.id}`
-      if (entry.id !== "new" && !existing.has(entry.id)) {
+      const isNew = entry.id === "new" || (entry.change === "new" && !existing.has(entry.id))
+      const where = `${label} ${isNew ? `“${entry.note_zh}”` : entry.id}`
+      if (!isNew && !existing.has(entry.id)) {
         problems.push(`${where}: no such ${label}`)
         continue
       }
@@ -510,7 +521,7 @@ export const checkProfile = (answer, { saved, facts, mustTag = new Set(), sounds
         continue
       }
       kept.push({
-        id: entry.id === "new" ? null : entry.id,
+        id: isNew ? null : entry.id,
         ...values,
         noteZh,
         change: changeOf(entry.change),

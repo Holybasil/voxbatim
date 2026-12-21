@@ -3,7 +3,7 @@ import { clampToCuts, shiftSeconds } from "./ad-cuts.ts"
 import type { CsvRow } from "./csv.ts"
 import { SPEAKER_PREFIX, SPEAKER_PREFIX_MAX_SHARE } from "./decode-runaway.ts"
 import type { Span } from "./silence.ts"
-import { FILLERS, diffAgainstSource, normalise, normalizedReading } from "./transcript-diff.ts"
+import { FILLERS, diffAgainstSource, normalise, normalizedReading, spelledAlike } from "./transcript-diff.ts"
 import { timestampToSeconds } from "./vtt-to-sentences.ts"
 
 export const STEPS = [
@@ -145,7 +145,7 @@ const spokenWords = text =>
     .map(normalise)
     .filter(w => w && !FILLERS.has(w))
 
-const pairs = words => words.slice(1).map((w, i) => `${words[i]} ${w}`)
+const pairs = words => words.slice(1).map((w, i) => [words[i], w])
 
 export const HEAR_CONTEXT_SECONDS = 5
 
@@ -179,9 +179,10 @@ export function uncaptionedSpeech(rows, stretches) {
       const near = rows.filter(
         r => timestampToSeconds(r.endTime) > s.from - 1 && timestampToSeconds(r.startTime) < s.to + 1,
       )
-      const said = new Set(pairs(spokenWords(near.map(r => r.text).join(" "))))
+      const said = pairs(spokenWords(near.map(r => r.text).join(" ")))
       const heard = pairs(spokenWords(s.heard))
-      return heard.filter(p => said.has(p)).length < heard.length * CAPTIONED_SHARE
+      const captioned = heard.filter(([a, b]) => said.some(([x, y]) => spelledAlike(a, x) && spelledAlike(b, y)))
+      return captioned.length < heard.length * CAPTIONED_SHARE
     })
     .map(
       s =>

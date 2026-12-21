@@ -410,3 +410,63 @@ describe("alignWords, each accepted line's closing", () => {
     assert.equal(declined.closings[2], null)
   })
 })
+
+describe("fuzzyGaps", () => {
+  const sentences = [
+    sentence(0, 3, "Things will move much faster than..."),
+    sentence(5, 6, "Holy moly."),
+    sentence(6, 9, "I can't even comprehend what that looks like."),
+  ]
+  const heard = (between: string[]) => [
+    ...words(["Things", "will", "move", "much", "faster", "than..."], 0),
+    ...words(between, 3, 0.3),
+    ...words(["I", "can't", "even", "comprehend", "what", "that", "looks", "like."], 6),
+  ]
+
+  it("times a line whisper heard one letter off, between two lines it matched (Google is cooking…, L839)", () => {
+    const result = alignWords(sentences, heard(["Oh,", "Molly."]), { minEpisodeCoverage: 0, fuzzyGaps: true })
+
+    assert.deepEqual(result.offsets[1], [-2000, -1700])
+    assert.deepEqual(result.offsets[2], [0, 500, 1000, 1500, 2000, 2500, 3000, 3500])
+  })
+
+  it("leaves it untimed without the option", () => {
+    const result = alignWords(sentences, heard(["Oh,", "Molly."]), { minEpisodeCoverage: 0 })
+
+    assert.equal(result.offsets[1], null)
+  })
+
+  it("leaves it untimed when whisper heard other words there", () => {
+    const result = alignWords(sentences, heard(["of", "successful", "transportation."]), {
+      minEpisodeCoverage: 0,
+      fuzzyGaps: true,
+    })
+
+    assert.equal(result.offsets[1], null)
+  })
+
+  it("never gives a word the time of a later word in its own line", () => {
+    const line = [
+      sentence(0, 2, "Things will move much faster."),
+      sentence(3, 8, "Seven alpha beta I mean it seven."),
+      sentence(8, 9, "Then we moved on."),
+    ]
+    const result = alignWords(
+      line,
+      [
+        ...words(["Things", "will", "move", "much", "faster."], 0),
+        ...words(["zz", "I", "mean", "it", "seven"], 3),
+        ...words(["Then", "we", "moved", "on."], 8),
+      ],
+      { minEpisodeCoverage: 0, fuzzyGaps: true },
+    )
+
+    assert.equal(result.offsets[1], null)
+  })
+
+  it("never takes a different first letter as the same word", () => {
+    const result = alignWords(sentences, heard(["Oh,", "Polly."]), { minEpisodeCoverage: 0, fuzzyGaps: true })
+
+    assert.equal(result.offsets[1], null)
+  })
+})

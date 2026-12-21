@@ -1,3 +1,4 @@
+import { editDistance } from "../../shared/edit-distance.ts"
 import { type ClozePart, formWords, tokensOf } from "../../shared/review.ts"
 
 export type BlankOutcome = "exact" | "spelling" | "form" | "wrong"
@@ -5,20 +6,6 @@ export type BlankOutcome = "exact" | "spelling" | "form" | "wrong"
 const SEVERITY: Record<BlankOutcome, number> = { exact: 0, spelling: 1, form: 2, wrong: 3 }
 
 const GRADE_FOR_OUTCOME: Record<BlankOutcome, 1 | 2 | 3> = { exact: 3, spelling: 3, form: 2, wrong: 1 }
-
-const editDistance = (a: string, b: string) => {
-  const row = Array.from({ length: b.length + 1 }, (_, i) => i)
-  for (let i = 1; i <= a.length; i++) {
-    let diagonal = row[0]
-    row[0] = i
-    for (let j = 1; j <= b.length; j++) {
-      const above = row[j]
-      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1))
-      diagonal = above
-    }
-  }
-  return row[b.length]
-}
 
 export const allowedTypos = (word: string) => (word.length < 4 ? 0 : word.length < 8 ? 1 : 2)
 

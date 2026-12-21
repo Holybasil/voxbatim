@@ -10,10 +10,11 @@ const rows = [
   { startTime: "00:00:06.000", endTime: "00:00:07.000", text: "Yeah." },
 ]
 const NAVEL = "And ultimately, we're not just navel gazing."
+const timed = { words: { [rows[0].text]: [0, 1, 2, 3, 4, 5, 6] } }
 
 describe("planRetext", () => {
   it("plans a one-word correction and moves both keyed entries", () => {
-    const plan = planRetext({ rows, from: rows[0].text, to: NAVEL, hasZh: true, hasWords: true })
+    const plan = planRetext({ rows, from: rows[0].text, to: NAVEL, hasZh: true, timings: timed })
     assert.equal(plan.ok, true)
     assert.equal(plan.lineIndex, 0)
     assert.equal(plan.wordCountChanged, false)
@@ -29,7 +30,7 @@ describe("planRetext", () => {
       from: rows[0].text,
       to: "And ultimately, we are not just navel gazing.",
       hasZh: true,
-      hasWords: true,
+      timings: timed,
     })
     assert.equal(plan.ok, true)
     assert.equal(plan.wordCountChanged, true)
@@ -43,7 +44,7 @@ describe("planRetext", () => {
       from: rows[0].text,
       to: NAVEL,
       hasZh: true,
-      hasWords: true,
+      timings: timed,
       dropZh: true,
     })
     assert.equal(plan.ok, true)
@@ -92,17 +93,154 @@ describe("planRetext", () => {
     assert.match(plan.problem!, /line 2 does not read that text/)
   })
 
-  it("refuses identical lines that carry per-occurrence word times", () => {
+  it("rewrites one of several identical lines, finding its word times under repeats", () => {
     const repeated = [...rows, { startTime: "00:00:07.000", endTime: "00:00:08.000", text: "Yeah." }]
-    const plan = planRetext({ rows: repeated, from: "Yeah.", to: "Yeah?", line: 4, hasRepeats: true })
-    assert.equal(plan.ok, false)
-    assert.match(plan.problem!, /word times per occurrence/)
+    const timings = { words: {}, repeats: { "Yeah.": [[0], [40]] } }
+    const plan = planRetext({ rows: repeated, from: "Yeah.", to: "Yeah?", line: 4, timings })
+    assert.equal(plan.ok, true)
+    assert.equal(plan.lineIndex, 3)
+    assert.equal(plan.words, "move")
   })
 
-  it("refuses a correction that would duplicate an existing line", () => {
-    const plan = planRetext({ rows, from: rows[0].text, to: "Yeah." })
-    assert.equal(plan.ok, false)
-    assert.match(plan.problem!, /already reads exactly that/)
+  it("plans a correction into a line that already exists, keeping that line's translation", () => {
+    const plan = planRetext({ rows, from: rows[0].text, to: "Yeah.", hasZh: true, hasZhTo: true, timings: timed })
+    assert.equal(plan.ok, true)
+    assert.equal(plan.into, true)
+    assert.equal(plan.zh, "existing")
+    assert.equal(plan.words, "drop")
+  })
+})
+
+describe("correcting a line into one that already exists", () => {
+  const PULL = "You can feel the pull."
+  const POLE = "You can feel the pole."
+  const line = (second: number, text: string) => ({
+    startTime: `00:00:0${second}.000`,
+    endTime: `00:00:0${second + 1}.000`,
+    text,
+  })
+  const teaser = [line(1, PULL), line(2, "Yeah."), line(3, POLE)]
+  const translations = { [PULL]: "你能感到那股拉力。", [POLE]: "你能感到那股拉力。", "Yeah.": "对。" }
+  const RIGHT = [0, 100, 200, 300, 400]
+  const WRONG = [0, 110, 220, 330, 440]
+  const words = { [PULL]: RIGHT, [POLE]: WRONG, "Yeah.": [0] }
+  const into = (overrides = {}) =>
+    planRetextBatch({
+      rows: teaser,
+      entries: [{ line: 3, from: POLE, to: PULL }],
+      translations,
+      words,
+      units: [],
+      ...overrides,
+    })
+
+  it("keys both lines' word times under repeats in line order and drops the old text everywhere", () => {
+    const result = into({ apple: { [POLE]: true } })
+    assert.deepEqual(
+      result.outcomes.map(o => o.status),
+      ["applied"],
+    )
+    assert.deepEqual(result.timings.words, { "Yeah.": [0] })
+    assert.deepEqual(result.timings.repeats, { [PULL]: [RIGHT, WRONG] })
+    assert.deepEqual(result.timings.apple, { [PULL]: [1] })
+    assert.deepEqual(result.translations, { [PULL]: "你能感到那股拉力。", "Yeah.": "对。" })
+    assert.deepEqual(offsetsByRow(result.rows, result.timings), [RIGHT, [0], WRONG])
+  })
+
+  it("orders the occurrences by line when the corrected line comes first", () => {
+    const result = planRetextBatch({
+      rows: [line(1, POLE), line(2, PULL)],
+      entries: [{ line: 1, from: POLE, to: PULL }],
+      words: { [PULL]: RIGHT, [POLE]: WRONG },
+      apple: { [PULL]: true },
+      units: [],
+    })
+    assert.deepEqual(result.timings.repeats, { [PULL]: [WRONG, RIGHT] })
+    assert.deepEqual(result.timings.apple, { [PULL]: [1] })
+  })
+
+  it("leaves the corrected line untimed when its word count changes", () => {
+    const SHORT = "You feel the pole."
+    const result = planRetextBatch({
+      rows: [line(1, PULL), line(2, SHORT)],
+      entries: [{ line: 2, from: SHORT, to: PULL }],
+      words: { [PULL]: RIGHT, [SHORT]: [0, 1, 2, 3] },
+      apple: { [PULL]: true, [SHORT]: true },
+      units: [],
+    })
+    assert.equal(result.outcomes[0].plan.words, "drop")
+    assert.deepEqual(result.timings.words, {})
+    assert.deepEqual(result.timings.repeats, { [PULL]: [RIGHT, null] })
+    assert.deepEqual(result.timings.apple, { [PULL]: [0] })
+  })
+
+  it("joins a line that is already said more than once", () => {
+    const result = planRetextBatch({
+      rows: [line(1, PULL), line(2, POLE), line(3, PULL)],
+      entries: [{ line: 2, from: POLE, to: PULL }],
+      words: { [POLE]: WRONG },
+      repeats: { [PULL]: [RIGHT, [5, 6, 7, 8, 9]] },
+      apple: { [PULL]: [1] },
+      units: [],
+    })
+    assert.deepEqual(result.timings.words, {})
+    assert.deepEqual(result.timings.repeats, { [PULL]: [RIGHT, WRONG, [5, 6, 7, 8, 9]] })
+    assert.deepEqual(result.timings.apple, { [PULL]: [2] })
+  })
+
+  it("is undone by rewriting the same line back, restoring every word time and mark", () => {
+    const apple = { [POLE]: true, [PULL]: true }
+    const done = into({ apple })
+    const undone = planRetextBatch({
+      rows: done.rows,
+      entries: [{ line: 3, from: PULL, to: POLE }],
+      translations: done.translations,
+      ...done.timings,
+      units: [],
+    })
+    assert.deepEqual(
+      undone.outcomes.map(o => o.status),
+      ["applied"],
+    )
+    assert.deepEqual(undone.rows, teaser)
+    assert.deepEqual(undone.translations, translations)
+    assert.deepEqual(undone.timings, { words, apple })
+  })
+
+  it("rewrites one occurrence of a repeated line and leaves the others their own times", () => {
+    const result = planRetextBatch({
+      rows: [line(1, PULL), line(2, PULL), line(3, PULL)],
+      entries: [{ line: 2, from: PULL, to: POLE }],
+      words: {},
+      repeats: { [PULL]: [RIGHT, WRONG, [5, 6, 7, 8, 9]] },
+      apple: { [PULL]: [1, 2] },
+      units: [],
+    })
+    assert.deepEqual(result.timings, {
+      words: { [POLE]: WRONG },
+      repeats: { [PULL]: [RIGHT, [5, 6, 7, 8, 9]] },
+      apple: { [POLE]: true, [PULL]: [1] },
+    })
+  })
+
+  it("carries the translation over when the existing line has none, or drops it when asked", () => {
+    const bare = { [POLE]: "你能感到那股拉力。" }
+    assert.deepEqual(into({ translations: bare }).translations, { [PULL]: "你能感到那股拉力。" })
+    const dropped = planRetextBatch({
+      rows: teaser,
+      entries: [{ line: 3, from: POLE, to: PULL, dropTranslation: true }],
+      translations: bare,
+      units: [],
+    })
+    assert.deepEqual(dropped.translations, {})
+  })
+
+  it("leaves its inputs untouched", () => {
+    const repeats = { "Yeah.": [[0]] }
+    const apple = { [POLE]: true }
+    const snapshot = JSON.stringify({ teaser, translations, words, repeats, apple })
+    into({ repeats, apple })
+    assert.equal(JSON.stringify({ teaser, translations, words, repeats, apple }), snapshot)
   })
 })
 
@@ -155,7 +293,7 @@ describe("planRetextBatch", () => {
     })
 
     assert.deepEqual(result.rows[0].text, NAVEL)
-    assert.deepEqual(offsetsByRow(result.rows, { ...file, words: result.words }), [
+    assert.deepEqual(offsetsByRow(result.rows, { ...file, words: result.timings.words }), [
       [0, 1, 2, 3, 4, 5, 6],
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
       [0],
@@ -167,9 +305,9 @@ describe("planRetextBatch", () => {
     const apple = { [rows[0].text]: true, [rows[1].text]: true }
     const result = planRetextBatch({ rows, entries: both, translations, words, apple, units: [] })
 
-    assert.equal(Object.hasOwn(result.words, NAVEL), true)
-    assert.equal(Object.hasOwn(result.words, SOLUTIONS), false)
-    assert.deepEqual(result.apple, { [NAVEL]: true })
+    assert.equal(Object.hasOwn(result.timings.words, NAVEL), true)
+    assert.equal(Object.hasOwn(result.timings.words, SOLUTIONS), false)
+    assert.deepEqual(result.timings.apple, { [NAVEL]: true })
   })
 
   it("rewrites identical lines one by one when each entry names its line", () => {
@@ -236,7 +374,7 @@ describe("planRetextBatch", () => {
       rows.map(r => [r.startTime, r.endTime]),
     )
     assert.deepEqual(result.translations, { [NAVEL]: "我们不只是自我陶醉。" })
-    assert.deepEqual(result.words, { [NAVEL]: [0, 1, 2, 3, 4, 5, 6] })
+    assert.deepEqual(result.timings.words, { [NAVEL]: [0, 1, 2, 3, 4, 5, 6] })
     assert.equal(result.outcomes[0].plan.zh, "move")
     assert.equal(result.outcomes[1].plan.zh, "drop")
     assert.equal(result.outcomes[1].plan.words, "drop")
@@ -271,7 +409,7 @@ describe("planRetextBatch", () => {
     assert.deepEqual(result.outcomes[1].orphaned, units)
     assert.equal(result.rows[1].text, rows[1].text)
     assert.equal(result.translations[rows[1].text], "所以我认为第三部分必须是解决方案。")
-    assert.deepEqual(result.words[rows[1].text], words[rows[1].text])
+    assert.deepEqual(result.timings.words[rows[1].text], words[rows[1].text])
   })
 
   it("does not blame a correction for a unit that was orphaned before it", () => {

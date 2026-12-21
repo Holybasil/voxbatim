@@ -193,7 +193,7 @@ if (existing && (existing.whisperModel !== whisperModel || existing.dtwPreset !=
 
 /* ── Align onto the sentences that are already shipped ── */
 
-const result = alignWords(sentences, words)
+const result = alignWords(sentences, words, { fuzzyGaps: true })
 const { stats } = result
 const aligned = result.offsets
 const rowIndices = sentences.map((_, i) => i)

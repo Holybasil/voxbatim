@@ -13,7 +13,7 @@
  * Output is milliseconds **from each sentence's own start**, one integer per whitespace token. See
  * CLAUDE.md's data contract for why relative rather than absolute.
  */
-import { FILLERS } from "./transcript-diff.ts"
+import { FILLERS, spelledAlike } from "./transcript-diff.ts"
 import type { Sentence } from "./vtt-to-sentences.ts"
 import { timestampToSeconds } from "./vtt-to-sentences.ts"
 import { MAX_WORD_SECONDS } from "./whisper-words.ts"
@@ -41,6 +41,7 @@ export const DEFAULTS = {
   /** Below this share of accepted sentences, write nothing at all. */
   minEpisodeCoverage: 0.9,
   headMin: MAX_WORD_SECONDS,
+  fuzzyGaps: false,
 }
 
 interface CsvToken {
@@ -134,6 +135,51 @@ function openingOf(csv, tokens, start) {
   }
 }
 
+const firstSrc = (tokens, from = 0) => tokens.slice(from).find(t => t.src !== undefined)?.src
+const lastSrc = (tokens, to = tokens.length) => tokens.slice(0, to).findLast(t => t.src !== undefined)?.src
+
+const matchedShare = tokens => {
+  const matchable = tokens.filter(t => t.norm)
+  return matchable.length ? tokens.filter(t => t.time !== undefined).length / matchable.length : 0
+}
+
+function fuzzyGapPass(perSentence, source, isRepeated, minSentenceMatch) {
+  const clears = tokens => matchedShare(tokens) >= minSentenceMatch
+  for (const [index, tokens] of perSentence.entries()) {
+    const prev = perSentence[index - 1]
+    const next = perSentence[index + 1]
+    if (!prev || !next || isRepeated(index) || clears(tokens) || !clears(prev) || !clears(next)) continue
+    const left = lastSrc(prev)
+    const right = firstSrc(next)
+    if (left === undefined || right === undefined) continue
+
+    let k = left + 1
+    let first: { at: number; src: number } | null = null
+    for (const [at, token] of tokens.entries()) {
+      if (token.src !== undefined) {
+        k = token.src + 1
+        continue
+      }
+      if (!token.norm || FILLERS.has(token.norm)) continue
+      const limit = firstSrc(tokens, at + 1) ?? right
+      let m = k
+      while (m < limit && !spelledAlike(token.norm, source[m].norm)) m++
+      if (m >= limit) continue
+      token.time = source[m].start
+      token.src = m
+      first ??= { at, src: m }
+      k = m + 1
+    }
+    if (!first) continue
+    const before = tokens.slice(0, first.at).findLast(t => t.norm)
+    const heard = first.src - 1
+    if (before && before.src === undefined && heard > (lastSrc(tokens, first.at) ?? left)) {
+      before.time = source[heard].start
+      before.src = heard
+    }
+  }
+}
+
 function closingOf(tokens, nextTokens, source) {
   const opener = nextTokens?.find(t => t.norm && !FILLERS.has(t.norm))
   const between = (left, right) =>
@@ -148,8 +194,8 @@ function closingOf(tokens, nextTokens, source) {
     if (!tokens[k].norm || tokens[k].src !== undefined) continue
     let to = k
     for (let m = k + 1; m < tokens.length && tokens[m].src === undefined; m++) if (tokens[m].norm) to = m
-    const left = tokens.slice(0, k).findLast(t => t.src !== undefined)?.src
-    const right = to + 1 < tokens.length ? tokens.slice(to + 1).find(t => t.src !== undefined)?.src : opener?.src
+    const left = lastSrc(tokens, k)
+    const right = to + 1 < tokens.length ? firstSrc(tokens, to + 1) : opener?.src
     gaps.push({ from: k, to, heard: between(left, right) })
     k = to
   }
@@ -230,7 +276,17 @@ export function alignWords(
   words: { text: string; start: number; end?: number }[],
   options: Partial<typeof DEFAULTS> = {},
 ): AlignResult {
-  const { anchorRun, window, wideWindow, minSentenceMatch, timeTolerance, cueSeconds, minEpisodeCoverage, headMin } = {
+  const {
+    anchorRun,
+    window,
+    wideWindow,
+    minSentenceMatch,
+    timeTolerance,
+    cueSeconds,
+    minEpisodeCoverage,
+    headMin,
+    fuzzyGaps,
+  } = {
     ...DEFAULTS,
     ...options,
   }
@@ -307,6 +363,13 @@ export function alignWords(
     }
   }
 
+  const occurrences = new Map()
+  for (const s of sentences) occurrences.set(s.text, (occurrences.get(s.text) ?? 0) + 1)
+  const isRepeated = index => occurrences.get(sentences[index].text) > 1
+  const repeatedLines = sentences.filter((_, index) => isRepeated(index)).length
+
+  if (fuzzyGaps) fuzzyGapPass(perSentence, source, isRepeated, minSentenceMatch)
+
   const out: (number[] | null)[] = sentences.map(() => null)
   const lines: (Opening | null)[] = sentences.map(() => null)
   const closings: (Closing | null)[] = sentences.map(() => null)
@@ -314,11 +377,6 @@ export function alignWords(
   let accepted = 0
   let matched = 0
   let repeated = 0
-
-  const occurrences = new Map()
-  for (const s of sentences) occurrences.set(s.text, (occurrences.get(s.text) ?? 0) + 1)
-  const isRepeated = index => occurrences.get(sentences[index].text) > 1
-  const repeatedLines = sentences.filter((_, index) => isRepeated(index)).length
 
   const candidates: Candidate[] = []
   for (const [index, tokens] of perSentence.entries()) {
@@ -332,7 +390,7 @@ export function alignWords(
       decline("no-words")
       continue
     }
-    if (hits.length / matchable.length < minSentenceMatch) {
+    if (matchedShare(tokens) < minSentenceMatch) {
       decline("low-match")
       continue
     }

@@ -24,6 +24,7 @@ import {
   mustTag,
   parseSenseKey,
   profileMessage,
+  profileSchema,
   questionFact,
   recentQuestions,
   senseKey,
@@ -244,6 +245,67 @@ describe("checkProfile", () => {
     )
     assert.equal(result.problems.length, 4)
     assert.ok(result.problems.includes("sound prep: unclear in one line only"))
+  })
+
+  it("takes an entry marked new under an id of its own making as a new entry", () => {
+    const result = checkProfile(
+      {
+        expressions: [],
+        sounds: [
+          {
+            id: "new-that-a",
+            word: "that",
+            sound: "a",
+            note_zh: "元音没读到位",
+            change: "new",
+            evidence: ["s:2026-11-20:a", "s:2026-11-22:b"],
+          },
+        ],
+        habits: [{ id: "new-check-cards", note_zh: "会回头看卡片", change: "new", evidence: ["c:1"] }],
+      },
+      {
+        saved,
+        facts: new Map([
+          ...facts,
+          ["s:2026-11-20:a", { day: "2026-11-20" }],
+          ["s:2026-11-22:b", { day: "2026-11-22" }],
+        ]),
+      },
+    )
+    assert.deepEqual(
+      result.sounds.map(entry => [entry.id, entry.word]),
+      [[null, "that"]],
+    )
+    assert.deepEqual(
+      result.habits.map(entry => [entry.id, entry.noteZh]),
+      [[null, "会回头看卡片"]],
+    )
+    assert.deepEqual(result.problems, [])
+  })
+})
+
+describe("profileSchema", () => {
+  const idEnums = schema => [
+    schema.properties.sounds.items.properties.id.enum,
+    schema.properties.habits.items.properties.id.enum,
+  ]
+
+  it("lets a sound or habit id be only one already in the profile, or new", () => {
+    const schema = profileSchema({
+      soundIds: new Map([
+        ["snd-1", {}],
+        ["snd-2", {}],
+      ]).keys(),
+      habitIds: ["hab-1"],
+    })
+    assert.deepEqual(idEnums(schema), [
+      ["snd-1", "snd-2", "new"],
+      ["hab-1", "new"],
+    ])
+  })
+
+  it("allows only new when the profile has none", () => {
+    assert.deepEqual(idEnums(profileSchema({ soundIds: [], habitIds: [] })), [["new"], ["new"]])
   })
 })
 

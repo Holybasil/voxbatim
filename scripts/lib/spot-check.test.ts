@@ -66,7 +66,7 @@ describe("pickSpotChecks — shape", () => {
   })
 
   it("does not let one reason own the whole list", () => {
-    // An episode of "Yeah." / "Right." / "Sure." all translated to the same two characters is the
+    // A translate run that half-failed, giving forty different sentences one translation, is the
     // realistic version of this: without a cap it fills every slot with translation-duplicate.
     const sentences = plain(60)
     const translations = translate(sentences)
@@ -247,6 +247,65 @@ describe("pickSpotChecks — translations", () => {
     const result = pickSpotChecks({ sentences, translations })
     assert.ok(!has(result, 3, "translation-duplicate"))
     assert.ok(!has(result, 9, "translation-duplicate"))
+  })
+
+  const sharing = (a: string, b: string, zh = "同一句中文") => {
+    const sentences = plain(30)
+    sentences[3].text = a
+    sentences[9].text = b
+    const translations = { ...translate(sentences), [a]: zh, [b]: zh }
+    const result = pickSpotChecks({ sentences, translations })
+    return [has(result, 3, "translation-duplicate"), has(result, 9, "translation-duplicate")]
+  }
+
+  it("does not flag short replies that share a translation", () => {
+    assert.deepEqual(sharing("Yeah.", "Mm-hmm, right."), [false, false])
+    assert.deepEqual(sharing("Yes, yes, yes, yes.", "Yeah, yeah, yeah."), [false, false])
+  })
+
+  it("flags short replies when only one of them is a negation", () => {
+    assert.deepEqual(sharing("Yes.", "No."), [true, true])
+    assert.deepEqual(sharing("Right.", "I don't."), [true, true])
+  })
+
+  it("does not flag the same passage said twice with words added", () => {
+    // The cold open replays a line from the body; whisper hears the same audio with an "And" or a comma more.
+    assert.deepEqual(
+      sharing(
+        "I've heard from a lot of engineers just like, I really miss what it used to be.",
+        "And I've heard from a lot of engineers just like I really miss what it used to be.",
+      ),
+      [false, false],
+    )
+    assert.deepEqual(
+      sharing(
+        "Why the explosion of forward deployed engineering?",
+        "Why the explosion of forward-deployed engineering?",
+      ),
+      [false, false],
+    )
+  })
+
+  it("flags a sentence that adds more than four words to another", () => {
+    assert.deepEqual(sharing("So what did you do?", "So what did you do after you left Google that year?"), [
+      true,
+      true,
+    ])
+  })
+
+  it("flags the same passage when only one of them says not", () => {
+    assert.deepEqual(sharing("That's the whole point of it.", "That's not the whole point of it."), [true, true])
+  })
+
+  it("flags the same passage when one word changed", () => {
+    // Same audio heard twice as two different words: one of the two lines is misheard.
+    assert.deepEqual(
+      sharing(
+        "One of the main mistakes people make is thinking that pull is a thing that a company has.",
+        "One of the main mistakes people make is thinking that pole is a thing that a company has.",
+      ),
+      [true, true],
+    )
   })
 
   it("flags a translation far outside the measured length band, in both directions", () => {

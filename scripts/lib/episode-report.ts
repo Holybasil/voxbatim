@@ -105,7 +105,7 @@ export function renderCaptionsReport({ episode, retext, date, fill, dropped = nu
     ),
     "",
     "To undo one:",
-    `\`node --env-file=.env.local scripts/retext.ts ${slug} --from "<after>" --to "<before>"\``,
+    `\`node --env-file=.env.local scripts/retext.ts ${slug} --line <line> --from "<after>" --to "<before>"\``,
     "",
     "## Waiting for you",
     "",

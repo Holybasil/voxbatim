@@ -18,6 +18,7 @@
 import { splitWords } from "./align-words.ts"
 import type { CsvRow } from "./csv.ts"
 import { checkAnchor } from "./unit-anchors.ts"
+import { appleByRow, offsetsByRow, wordTimesFile } from "./word-times.ts"
 
 /**
  * What a correction would do, or why it must not happen.
@@ -27,9 +28,9 @@ import { checkAnchor } from "./unit-anchors.ts"
  * @param to        what it should say
  * @param line      1-based line number; needed only when several lines read `from`
  * @param hasZh     whether `index.zh.json` has an entry for `from`
- * @param hasWords  whether `index.words.json` has an entry for `from`
+ * @param hasZhTo   whether `index.zh.json` has an entry for `to`
+ * @param timings   `index.words.json`, to find the line's word times in `words` or `repeats`
  * @param dropZh    the caller knows the translation followed the misheard word
- * @param hasRepeats whether `index.words.json` times each occurrence of `from` under `repeats`
  *
  * @returns `{ok: false, problem}` or a plan.
  */
@@ -39,18 +40,18 @@ export function planRetext({
   to,
   line,
   hasZh = false,
-  hasWords = false,
+  hasZhTo = false,
   dropZh = false,
-  hasRepeats = false,
+  timings = null,
 }: {
   rows
   from
   to
   line?: number
   hasZh?: boolean
-  hasWords?: boolean
+  hasZhTo?: boolean
   dropZh?: boolean
-  hasRepeats?: boolean
+  timings?: { words: Record<string, number[]>; repeats?: Record<string, (number[] | null)[]> } | null
 }) {
   if (!from) return { ok: false, problem: "no --from text given" }
   if (!to || !to.trim()) return { ok: false, problem: "no --to text given" }
@@ -69,24 +70,11 @@ export function planRetext({
       return { ok: false, problem: `${matches.length} lines have that exact text, so this cannot say which one` }
     match = matches.find(({ index }) => index === line - 1)
     if (!match) return { ok: false, problem: `line ${line} does not read that text` }
-    if (hasRepeats)
-      return {
-        ok: false,
-        problem: "those identical lines carry word times per occurrence; rewriting one would shift the rest",
-      }
   }
+  if (line !== undefined && match.index !== line - 1)
+    return { ok: false, problem: `expected line ${line}, found it on ${match.index + 1}` }
 
-  /*
-   * The corrected text must not collide with a line that already exists. A duplicate would merge
-   * their translations into one entry, and their word times too.
-   */
-  const collision = rows.findIndex(row => row.text === to)
-  if (collision !== -1) {
-    return {
-      ok: false,
-      problem: `line ${collision + 1} already reads exactly that, and two identical lines cannot be keyed`,
-    }
-  }
+  const into = rows.some(row => row.text === to)
 
   const fromWords = splitWords(from).length
   const toWords = splitWords(to).length
@@ -97,6 +85,7 @@ export function planRetext({
     lineIndex: match.index,
     row: match.row,
     shared: matches.length > 1,
+    into,
     fromWords,
     toWords,
     wordCountChanged,
@@ -108,7 +97,7 @@ export function planRetext({
      * the coverage test red until translate.ts runs. So it moves by default, and the caller shows it
      * to a human.
      */
-    zh: !hasZh ? "absent" : dropZh ? "drop" : "move",
+    zh: into && hasZhTo ? "existing" : !hasZh ? "absent" : dropZh ? "drop" : "move",
     /*
      * Word offsets are one integer per whitespace-separated word, zipped on positionally. Same
      * count means the correction swapped one word for one word and every offset still describes the
@@ -116,7 +105,7 @@ export function planRetext({
      * way to repair that here — the entry goes, the line falls back to whole-sentence highlighting,
      * and words.ts has to run again.
      */
-    words: !hasWords ? "absent" : wordCountChanged ? "drop" : "move",
+    words: !timings || !offsetsByRow(rows, timings)[match.index] ? "absent" : wordCountChanged ? "drop" : "move",
   }
 }
 
@@ -154,11 +143,24 @@ export function verifyRetext(before: CsvRow[], after: CsvRow[], lineIndex: numbe
 
 const isOrphanedIn = (unit, rows) => checkAnchor(unit, rows).some(problem => problem.kind === "orphaned")
 
-export function rekeyCaptionEntry(map, from, to, action, shared = false) {
+function rekeyCaptionEntry(map, from, to, action, shared = false) {
   if (action === "absent") return map
   const { [from]: value, ...rest } = map
   const kept = shared ? map : rest
   return action === "move" ? { ...kept, [to]: value } : kept
+}
+
+export function rekeyRetext({ rows, after, plan, from, to, translations, timings }) {
+  const offsets = offsetsByRow(rows, timings)
+  const marks = appleByRow(rows, timings)
+  if (plan.words !== "move") {
+    offsets[plan.lineIndex] = null
+    marks[plan.lineIndex] = false
+  }
+  return {
+    translations: rekeyCaptionEntry(translations, from, to, plan.zh === "existing" ? "drop" : plan.zh, plan.shared),
+    timings: wordTimesFile(after, offsets, timings, marks),
+  }
 }
 
 export function planRetextBatch({
@@ -173,8 +175,7 @@ export function planRetextBatch({
 }) {
   let current = rows
   let zh = translations
-  let offsets = words
-  let marks = apple
+  let timings = { words, repeats, apple }
 
   const outcomes = entries.map(entry => {
     const plan = planRetext({
@@ -183,19 +184,11 @@ export function planRetextBatch({
       to: entry.to,
       line: entry.line,
       hasZh: Object.hasOwn(zh, entry.from ?? ""),
-      hasRepeats: Object.hasOwn(repeats, entry.from ?? ""),
-      hasWords: Object.hasOwn(offsets, entry.from ?? ""),
+      hasZhTo: Object.hasOwn(zh, entry.to ?? ""),
+      timings,
       dropZh: Boolean(entry.dropTranslation),
     })
     if (!plan.ok) return { entry, status: "refused", problem: plan.problem }
-    if (entry.line !== undefined && entry.line !== plan.lineIndex + 1) {
-      return {
-        entry,
-        plan,
-        status: "refused",
-        problem: `expected line ${entry.line}, found it on ${plan.lineIndex + 1}`,
-      }
-    }
 
     const after = applyRetext(current, plan.lineIndex, entry.to)
     const violations = verifyRetext(current, after, plan.lineIndex, entry.to)
@@ -205,16 +198,23 @@ export function planRetextBatch({
     const orphaned = (units ?? []).filter(unit => !isOrphanedIn(unit, current) && isOrphanedIn(unit, after))
     if (orphaned.length) return { entry, plan, status: "orphan", orphaned }
 
-    const translation = zh[entry.from] ?? null
-    zh = rekeyCaptionEntry(zh, entry.from, entry.to, plan.zh, plan.shared)
-    offsets = rekeyCaptionEntry(offsets, entry.from, entry.to, plan.words, plan.shared)
-    if (Object.hasOwn(marks, entry.from))
-      marks = rekeyCaptionEntry(marks, entry.from, entry.to, plan.words, plan.shared)
+    const translation = zh[plan.zh === "existing" ? entry.to : entry.from] ?? null
+    const rekeyed = rekeyRetext({
+      rows: current,
+      after,
+      plan,
+      from: entry.from,
+      to: entry.to,
+      translations: zh,
+      timings,
+    })
+    zh = rekeyed.translations
+    timings = rekeyed.timings
     current = after
     return { entry, plan, status: "applied", translation, unitsChecked: units !== null }
   })
 
-  return { rows: current, translations: zh, words: offsets, apple: marks, outcomes }
+  return { rows: current, translations: zh, timings, outcomes }
 }
 
 export function changedSpan(from, to, context = 3) {

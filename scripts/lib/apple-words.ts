@@ -4,6 +4,14 @@ import { timestampToSeconds } from "./vtt-to-sentences.ts"
 import { appleByRow, offsetsByRow } from "./word-times.ts"
 
 export const REOPEN_LEAD_MS = 200
+const SQUASHED_MS_PER_WORD = 80
+
+const squashed = closing => {
+  const heard = closing?.heard.filter(Boolean)
+  if (!heard?.length) return false
+  const end = closing.next ?? heard.at(-1).end
+  return ((end - heard[0].start) * 1000) / closing.heard.length < SQUASHED_MS_PER_WORD
+}
 
 const collapsed = offsets => offsets?.length > 1 && offsets[0] === offsets[1]
 const ties = offsets => offsets.filter((ms, k) => k > 0 && ms === offsets[k - 1]).length
@@ -97,7 +105,8 @@ export function appleFill({ rows, file, served }) {
       fromApple: marked,
     }
 
-  const filled = rows.map((_, i) => i).filter(i => !current[i] && aligned.offsets[i])
+  const unreliable = rows.map((_, i) => squashed(aligned.closings[i]))
+  const filled = rows.map((_, i) => i).filter(i => !current[i] && aligned.offsets[i] && !unreliable[i])
 
   const opened = alignWords(rows, served, { headMin: 0 })
   const reopen = rows
@@ -109,6 +118,7 @@ export function appleFill({ rows, file, served }) {
       return (
         collapsed(whisper) &&
         !marked[i] &&
+        !unreliable[i] &&
         apple &&
         line!.firstMatched &&
         line!.prevMatched &&
@@ -119,7 +129,7 @@ export function appleFill({ rows, file, served }) {
     })
 
   const opening = current.map((offsets, i) =>
-    reopen.includes(i) ? opened.offsets[i] : (offsets ?? aligned.offsets[i] ?? null),
+    reopen.includes(i) ? opened.offsets[i] : (offsets ?? (filled.includes(i) ? aligned.offsets[i] : null)),
   )
 
   const nextStart = i => {
@@ -135,7 +145,8 @@ export function appleFill({ rows, file, served }) {
   }
   const closed: { index: number; offsets: number[]; words: number; lastShiftMs: number }[] = []
   for (const [i, whisper] of current.entries()) {
-    if (!whisper || whisper.length < 2 || marked[i] || reopen.includes(i) || !opened.closings[i]) continue
+    if (!whisper || whisper.length < 2 || marked[i] || unreliable[i] || reopen.includes(i) || !opened.closings[i])
+      continue
     const next = nextStart(i)
     const tail = closeTail(
       whisper,
@@ -149,7 +160,7 @@ export function appleFill({ rows, file, served }) {
   const perRow = opening.map((offsets, i) => closed.find(c => c.index === i)?.offsets ?? offsets)
   const split: { index: number; runs: number; words: number; spreadMs: number }[] = []
   for (const [i, whisper] of current.entries()) {
-    if (!whisper || marked[i] || reopen.includes(i) || !opened.closings[i]) continue
+    if (!whisper || marked[i] || unreliable[i] || reopen.includes(i) || !opened.closings[i]) continue
     const middle = closeMiddle(whisper, perRow[i], opened.closings[i], timestampToSeconds(rows[i].startTime))
     if (!middle) continue
     perRow[i] = middle.offsets

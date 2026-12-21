@@ -1,3 +1,5 @@
+import { editDistance } from "../../shared/edit-distance.ts"
+
 export const DEFAULTS = {
   anchorRun: 3,
   windows: [24, 240, 2400],
@@ -81,6 +83,9 @@ interface Substitution {
 }
 
 export const normalise = word => word.toLowerCase().replace(/[^a-z0-9]/g, "")
+
+export const spelledAlike = (a: string, b: string, minLetters = 4) =>
+  a === b || (Math.min(a.length, b.length) >= minLetters && a[0] === b[0] && editDistance(a, b) <= 1)
 
 const keep = norm => norm && !FILLERS.has(norm)
 

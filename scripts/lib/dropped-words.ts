@@ -1,3 +1,4 @@
+import { editDistance } from "../../shared/edit-distance.ts"
 import { type Span, silentSeconds } from "./silence.ts"
 import {
   type CaptionToken,
@@ -5,6 +6,7 @@ import {
   alignTokens,
   captionTokens,
   sourceTokens,
+  spelledAlike,
   withoutStyle,
 } from "./transcript-diff.ts"
 import { type Sentence, timestampToSeconds } from "./vtt-to-sentences.ts"
@@ -53,17 +55,6 @@ const TRAILING = /[^\p{L}\p{N}']+$/u
 const CLOSING = /[.?!…]["”’)]*$/
 const wordIndexAt = (text: string, offset: number) => text.slice(0, offset).split(/\s+/).filter(Boolean).length
 
-function editDistance(a: string, b: string) {
-  let row = Array.from({ length: b.length + 1 }, (_, j) => j)
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i]
-    for (let j = 1; j <= b.length; j++)
-      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
-    row = next
-  }
-  return row[b.length]
-}
-
 function misheardOpenerRun(
   hunk: { at: number; ours: CaptionToken[]; theirs: SourceToken[] },
   ours: readonly CaptionToken[],
@@ -74,8 +65,7 @@ function misheardOpenerRun(
   const heard = hunk.theirs.at(-1)!
   const run = hunk.theirs.slice(0, -1)
   if (!prev || mine.line !== prev.line + 1) return null
-  if (mine.norm.length < 3 || heard.norm.length < 3 || mine.norm[0] !== heard.norm[0]) return null
-  if (editDistance(mine.norm, heard.norm) > 1) return null
+  if (!spelledAlike(mine.norm, heard.norm, 3)) return null
   const joined = run.map(t => t.norm).join("") + heard.norm
   if (editDistance(joined, mine.norm) <= Math.max(2, Math.floor(mine.norm.length / 3))) return null
   return run

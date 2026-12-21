@@ -85,6 +85,10 @@ How each control looks and which one to pick. The Judgement every control answer
 - **A new container gets its row in this table before a surface opens on it.** Toasts and notices step left of an open mentor panel (`md:mentor-open:`, `wide:mentor-open:`), so they always open on the page.
 - **A `···` trigger is `MoreDots` (`src/components/ui/more-dots.tsx`) with no disc when open: its three dots move from a row to one over two in 150ms** (at once under reduced motion). No trigger shows a disc while its popup is open.
 
+**Whole-page states** (`src/components/PageState/index.tsx`)
+
+- **A whole-page state (empty, stopped, error) is `PageState`**, like the page's other states; never a banner or strip.
+
 **Segmented controls** (`src/components/ui/segmented.tsx`)
 
 - **Picking one of a few is `Segmented`**: a `bg-fg/5` frame; options `text-fg-muted` at 400, the picked one `text-fg` at 500 with no fill behind it. One size everywhere: options 32px, the frame 40px, the height of Records' date picker, which sits in the same spot of the top bar. Nothing is picked (`null`) until the value is known. Site navigation and Records' tabs are not segmented controls.

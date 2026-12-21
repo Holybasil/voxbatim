@@ -98,7 +98,7 @@ describe("renderCaptionsReport", () => {
   })
 
   it("says how to undo a correction", () => {
-    assert.match(report, /retext\.ts mourning-the-death-of-code --from "<after>" --to "<before>"/)
+    assert.match(report, /retext\.ts mourning-the-death-of-code --line <line> --from "<after>" --to "<before>"/)
   })
 
   it("never claims the captions are now correct", () => {

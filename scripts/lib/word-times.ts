@@ -65,9 +65,3 @@ export function wordTimesFile(rows, perRow, rest, fromApple) {
     ...(Object.keys(apple).length ? { apple } : {}),
   }
 }
-
-export function withWords(file, words, apple) {
-  const out = { ...file, words }
-  delete out.apple
-  return apple && Object.keys(apple).length ? { ...out, apple } : out
-}

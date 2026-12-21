@@ -15,6 +15,7 @@
  * testable against invented input.
  */
 import { HAS_TRANSLATION, IS_CHINESE } from "../../shared/language.ts"
+import { normalizeWords } from "./ad-cuts.ts"
 
 /** Measured on the three shipped episodes; see the note on each. */
 export const DEFAULTS = {
@@ -23,10 +24,9 @@ export const DEFAULTS = {
   /**
    * How many picks one reason may claim. A **hard** cap: the list is allowed to come back short.
    *
-   * Inert on the shipped library — no rule fires often enough there to crowd the rest out. It exists
-   * because one that does is easy to imagine: an episode of "Yeah." / "Right." / "Sure." all
-   * translated to the same two characters, or a translate run that half-failed. Either fills every
-   * slot with one reason.
+   * Binding on the shipped library: over 59 episodes it holds back 193 `translation-ratio` lines, and
+   * held back 990 `translation-duplicate` lines before short replies stopped counting as duplicates.
+   * Without it one reason fills every slot.
    *
    * Padding the list back to `maxPicks` from what the cap held back was tried and removed. It defeats
    * the cap — the held-back picks are by definition more of the same reason — and it costs the reader
@@ -74,7 +74,12 @@ export const REASON_WEIGHT = {
    * mis-split this is looking for. The unrefined version of this rule fires on 16.1% and is useless.
    */
   fragment: 80,
-  /** Two different English sentences share one Chinese translation. Measured 5 across the library. */
+  /**
+   * Two different English sentences share one Chinese translation, unless `sameWords` says sharing is
+   * expected. Of 982 such pairs in 58 episodes, 905 were short replies ("Yeah." / "Right." → 对。) and 46
+   * the cold open replaying the body with a word or two more; none was wrong. Of the other 31, three were
+   * the same audio heard as two different words (pull / pole), so a changed word is still flagged.
+   */
   "translation-duplicate": 70,
   /** The caller measured this switch point far from any silence. Evidence, not suspicion. */
   "silence-drift": 60,
@@ -89,6 +94,26 @@ export const REASON_WEIGHT = {
   /** The extremes of sentence length, as a top-N. See `lengthPicks`. */
   longest: 20,
   shortest: 20,
+}
+
+const SHORT_REPLY_WORDS = 3
+const MAX_ADDED_WORDS = 4
+const NEGATION = /\b(?:no|not|never|nothing|nobody|none|nope)\b|n['’]t\b/
+const inOrderWithin = (short: string[], long: string[]) => {
+  let k = 0
+  for (const w of long) if (w === short[k]) k++
+  return k === short.length
+}
+
+/**
+ * Whether two English sentences sharing one translation is expected: the same polarity, and either both
+ * short replies or one sentence's words in order inside the other with at most a few words added.
+ */
+function sameWords(a: string, b: string) {
+  if (NEGATION.test(a.toLowerCase()) !== NEGATION.test(b.toLowerCase())) return false
+  const [x, y] = [normalizeWords(a), normalizeWords(b)].sort((p, q) => p.length - q.length)
+  if (new Set(x).size <= SHORT_REPLY_WORDS && new Set(y).size <= SHORT_REPLY_WORDS) return true
+  return y.length - x.length <= MAX_ADDED_WORDS && inOrderWithin(x, y)
 }
 
 const TERMINAL = /[.!?…]['"’”)\]]?$/
@@ -219,7 +244,7 @@ export function pickSpotChecks(
 
     const seen = zhFirstSeen.get(zh)
     if (seen === undefined) zhFirstSeen.set(zh, i)
-    else if (textAt(seen) !== text) {
+    else if (textAt(seen) !== text && !sameWords(textAt(seen), text)) {
       add(seen, "translation-duplicate")
       add(i, "translation-duplicate")
     }

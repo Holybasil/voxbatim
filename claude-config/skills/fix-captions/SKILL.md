@@ -105,7 +105,7 @@ Rewrite `REPORT` with `Status: done`. Include:
   (`same as the caption` for `silent`, `not covered` for `none`) and Claude's reason. Apple writes clean verbatim, so
   "Apple has no such word here" beside a filler is only its style; say so when it is the only thing behind a
   deletion. End the section with how to undo one:
-  `node --env-file=.env.local scripts/retext.ts <slug> --from "<after>" --to "<before>"`.
+  `node --env-file=.env.local scripts/retext.ts <slug> --line <line> --from "<after>" --to "<before>"`.
 - **Waiting for you**: every `orphan` from step 3, and anything not applied because the saved-expression check
   could not run on a live episode. Nothing here is asked; the user reads it in the report.
 - Which translations were dropped and re-translated, and any `words.ts --fill` / retime run.

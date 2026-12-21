@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { appleByRow, offsetsByRow, withWords, wordTimesFile } from "./word-times.ts"
+import { appleByRow, offsetsByRow, wordTimesFile } from "./word-times.ts"
 
 const rows = ["Yeah.", "A line of its own.", "Yeah.", "Right.", "Yeah.", "Right."].map(text => ({
   startTime: "00:00:00.000",
@@ -125,21 +125,5 @@ describe("appleByRow", () => {
   it("ignores a mark on a line whose times are gone", () => {
     const file = { words: {}, apple: { "A line of its own.": true } }
     assert.deepEqual(appleByRow(rows.slice(0, 2), file), [false, false])
-  })
-})
-
-describe("withWords", () => {
-  it("replaces words and the marks, keeping the rest of the file", () => {
-    const file = { whisperModel: "large", words: { a: [0] }, repeats: { "Yeah.": [[0], null] }, apple: { a: true } }
-    assert.deepEqual(withWords(file, { b: [0] }, { b: true }), {
-      whisperModel: "large",
-      words: { b: [0] },
-      repeats: { "Yeah.": [[0], null] },
-      apple: { b: true },
-    })
-  })
-
-  it("drops the marks field when no mark is left", () => {
-    assert.deepEqual(withWords({ words: { a: [0] }, apple: { a: true } }, {}, {}), { words: {} })
   })
 })

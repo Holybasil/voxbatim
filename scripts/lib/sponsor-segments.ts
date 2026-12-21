@@ -1,3 +1,4 @@
+import { editDistance } from "../../shared/edit-distance.ts"
 import { promptText } from "../../shared/language.ts"
 import {
   type CutJoin,
@@ -236,17 +237,6 @@ const CONTEXT_WORDS = 8
 const LOOK_WORDS = 11
 
 const alike = (a: string, b: string | undefined) => a === b || `${a}s` === b || `${b}s` === a
-
-const editDistance = (a: string, b: string) => {
-  let row = Array.from({ length: b.length + 1 }, (_, k) => k)
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i]
-    for (let k = 1; k <= b.length; k++)
-      next[k] = Math.min(row[k] + 1, next[k - 1] + 1, row[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1))
-    row = next
-  }
-  return row[b.length]
-}
 
 const heardAlike = (a: string, b: string) =>
   alike(a, b) || (Math.min(a.length, b.length) >= 5 && (a.endsWith(b) || b.endsWith(a) || editDistance(a, b) <= 2))

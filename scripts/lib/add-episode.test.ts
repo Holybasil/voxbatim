@@ -717,6 +717,23 @@ describe("speech a late line start left uncaptioned", () => {
     assert.deepEqual(uncaptionedSpeech(fixed, [stretch]), [])
   })
 
+  it("takes a word whisper spelled one letter off as the caption's word", () => {
+    const captions = [
+      row(3518.92, 3521.28, "Things will move much faster than..."),
+      row(3521.28, 3523.46, "Holy moly."),
+      row(3523.46, 3524.06, "Okay."),
+      row(3524.06, 3526.42, "I can't even comprehend what that looks like."),
+    ]
+    const stretch = { line: 840, from: 3521.294, to: 3524.397, heard: "Oh, holy molly. I can't even" }
+    assert.deepEqual(uncaptionedSpeech(captions, [stretch]), [])
+  })
+
+  it("never takes short words or a different first letter as the same word", () => {
+    const captions = [row(100, 104, "So that they wanted there, and then some.")]
+    const stretch = { line: 12, from: 100, to: 103, heard: "So what they wanted here" }
+    assert.equal(uncaptionedSpeech(captions, [stretch]).length, 1)
+  })
+
   it("has nothing to say about a run that heard no stretch", () => {
     assert.deepEqual(uncaptionedSpeech(before, undefined), [])
   })

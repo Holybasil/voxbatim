@@ -1,7 +1,7 @@
 /**
  * Correct a mis-transcribed word in one caption line, and repair what was keyed to it.
  *
- *   node --env-file=.env.local scripts/retext.ts <slug> --from "<line, verbatim>" --to "<corrected>" [--drop-translation] [--apply]
+ *   node --env-file=.env.local scripts/retext.ts <slug> [--line <n>] --from "<line, verbatim>" --to "<corrected>" [--drop-translation] [--apply]
  *   node --env-file=.env.local scripts/retext.ts <slug> --batch <entries.json> [--apply] [--unchecked-ok]
  *
  * **Dry run by default.** Nothing is written without `--apply`.
@@ -18,6 +18,7 @@
  * |---|---|
  * | `index.zh.json` | moves the entry to the new key, and prints it for review — see the note in `lib/retext.ts`. With `--drop-translation`, deletes it for `translate.ts` to redo |
  * | `index.words.json` | moves it when the word count is unchanged; drops it when it is not, because the offsets would then describe the wrong words |
+ * | a line that already reads `--to` | the existing line's translation stays and the old one goes; both lines' word times move under `repeats`, in line order (TASKS #237) |
  * | `units.sentence_text` | **reports, never repairs.** A saved expression is the one thing here that cannot be regenerated |
  *
  * The units check follows `resplit.ts --check-units`: it warns and never blocks, it sends only
@@ -33,13 +34,12 @@ import { TRANSLATION_FILE } from "../shared/language.ts"
 import { readCsv, writeCsv } from "./lib/csv.ts"
 import { checkDatabaseUrl, describe } from "./lib/db-errors.ts"
 import { warnNotesLost } from "./lib/read-notes.ts"
-import { applyRetext, changedSpan, planRetext, planRetextBatch, rekeyCaptionEntry, verifyRetext } from "./lib/retext.ts"
+import { applyRetext, changedSpan, planRetext, planRetextBatch, rekeyRetext, verifyRetext } from "./lib/retext.ts"
 import { type AnchorProblem, checkAnchor, toAnchorUnit, unitsQuery } from "./lib/unit-anchors.ts"
-import { withWords } from "./lib/word-times.ts"
 
 const BASE = "public/podcast-folder"
 const USAGE = [
-  'usage: node --env-file=.env.local scripts/retext.ts <slug> --from "<line>" --to "<corrected>" [--drop-translation] [--apply]',
+  'usage: node --env-file=.env.local scripts/retext.ts <slug> [--line <n>] --from "<line>" --to "<corrected>" [--drop-translation] [--apply]',
   "       node --env-file=.env.local scripts/retext.ts <slug> --batch <entries.json> [--apply] [--unchecked-ok]",
 ].join("\n")
 
@@ -55,6 +55,7 @@ let UNCHECKED_OK = false
 let slug: string | null = null
 let from: string | null = null
 let to: string | null = null
+let line: number | undefined
 let batchPath: string | null = null
 
 for (let i = 0; i < args.length; i++) {
@@ -63,6 +64,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === "--unchecked-ok") UNCHECKED_OK = true
   else if (args[i] === "--from") from = args[++i] ?? null
   else if (args[i] === "--to") to = args[++i] ?? null
+  else if (args[i] === "--line") line = Number(args[++i])
   else if (args[i] === "--batch") batchPath = args[++i] ?? null
   else if (!args[i].startsWith("--") && slug === null) slug = args[i]
 }
@@ -85,6 +87,7 @@ if (!existsSync(csvPath)) {
 const rows = readCsv(csvPath)
 const zhFile = existsSync(zhPath) ? JSON.parse(readFileSync(zhPath, "utf-8")) : null
 const wordsFile = existsSync(wordsPath) ? JSON.parse(readFileSync(wordsPath, "utf-8")) : null
+const { words, repeats, apple, ...meta } = wordsFile ?? {}
 
 if (batchPath !== null) {
   const entries = existsSync(batchPath) ? JSON.parse(readFileSync(batchPath, "utf-8")) : null
@@ -114,9 +117,9 @@ if (batchPath !== null) {
     rows,
     entries,
     translations: zhFile?.translations ?? {},
-    words: wordsFile?.words ?? {},
-    repeats: wordsFile?.repeats ?? {},
-    apple: wordsFile?.apple ?? {},
+    words: words ?? {},
+    repeats: repeats ?? {},
+    apple: apple ?? {},
     units,
     uncheckedOk: UNCHECKED_OK,
   })
@@ -136,7 +139,10 @@ if (batchPath !== null) {
         console.log(`    would orphan saved ${JSON.stringify(unit.selectedText ?? unit.sentenceText)}`)
     if (o.status !== "applied") continue
     const wordNote = o.plan.words === "drop" ? " · word times dropped" : ""
-    if (o.plan.zh === "move") console.log(`    zh kept  ${o.translation}${wordNote}`)
+    if (o.plan.into)
+      console.log(`    line ${o.plan.lineIndex + 1} now repeats an existing line · word times moved under repeats`)
+    if (o.plan.zh === "existing") console.log(`    zh of the existing line kept  ${o.translation}${wordNote}`)
+    else if (o.plan.zh === "move") console.log(`    zh kept  ${o.translation}${wordNote}`)
     else if (o.plan.zh === "drop") console.log(`    zh dropped${wordNote}`)
     else console.log(`    no translation${wordNote}`)
   }
@@ -170,8 +176,7 @@ if (batchPath !== null) {
 
   writeCsv(csvPath, result.rows)
   if (zhFile) writeFileSync(zhPath, `${JSON.stringify({ ...zhFile, translations: result.translations }, null, 2)}\n`)
-  if (wordsFile)
-    writeFileSync(wordsPath, `${JSON.stringify(withWords(wordsFile, result.words, result.apple), null, 0)}\n`)
+  if (wordsFile) writeFileSync(wordsPath, `${JSON.stringify({ ...meta, ...result.timings }, null, 0)}\n`)
 
   console.log(`✓ written: ${applied.length} line(s). Next:`)
   if (zhDropped) console.log(`  node scripts/translate.ts ${slug}`)
@@ -188,8 +193,10 @@ const plan = planRetext({
   rows,
   from,
   to,
+  line,
   hasZh: Boolean(zhFile?.translations?.[from!]),
-  hasWords: Boolean(wordsFile?.words?.[from!]),
+  hasZhTo: Boolean(zhFile?.translations?.[to!]),
+  timings: wordsFile,
   dropZh: DROP_ZH,
 })
 
@@ -203,7 +210,13 @@ console.log(`  −  ${JSON.stringify(from)}`)
 console.log(`  +  ${JSON.stringify(to)}`)
 console.log(`  words ${plan.fromWords} → ${plan.toWords}`)
 
-if (plan.zh === "move") {
+if (plan.into) console.log(`  another line already reads that; both will be timed per occurrence under repeats`)
+
+if (plan.zh === "existing") {
+  console.log(`\n  the existing line's translation stays:`)
+  console.log(`     kept: ${zhFile.translations[to!]}`)
+  if (!plan.shared) console.log(`     gone: ${zhFile.translations[from!] ?? "(none)"}`)
+} else if (plan.zh === "move") {
   console.log(`\n  translation carried over unchanged — check it still reads right:`)
   console.log(`     ${zhFile.translations[from!]}`)
 } else if (plan.zh === "drop") {
@@ -275,17 +288,22 @@ if (violations.length) {
 
 writeCsv(csvPath, after)
 
+const rekeyed = rekeyRetext({
+  rows,
+  after,
+  plan,
+  from,
+  to,
+  translations: zhFile?.translations ?? {},
+  timings: wordsFile ?? { words: {} },
+})
+
 if (zhFile && plan.zh !== "absent") {
-  const translations = rekeyCaptionEntry(zhFile.translations, from, to, plan.zh, plan.shared)
-  writeFileSync(zhPath, `${JSON.stringify({ ...zhFile, translations }, null, 2)}\n`)
+  writeFileSync(zhPath, `${JSON.stringify({ ...zhFile, translations: rekeyed.translations }, null, 2)}\n`)
 }
 
-if (wordsFile && plan.words !== "absent") {
-  const words = rekeyCaptionEntry(wordsFile.words, from, to, plan.words, plan.shared)
-  const apple = Object.hasOwn(wordsFile.apple ?? {}, from!)
-    ? rekeyCaptionEntry(wordsFile.apple, from, to, plan.words, plan.shared)
-    : wordsFile.apple
-  writeFileSync(wordsPath, `${JSON.stringify(withWords(wordsFile, words, apple), null, 0)}\n`)
+if (wordsFile) {
+  writeFileSync(wordsPath, `${JSON.stringify(rekeyed.timings, null, 0)}\n`)
 }
 
 console.log(`\n✓ written. Confirm nothing was orphaned:`)
