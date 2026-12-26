@@ -30,16 +30,16 @@ export const invalidateOverview = () => {
   void getQueryClient().invalidateQueries({ queryKey: OVERVIEW_KEY })
 }
 
-export const useBubble = (enabled: boolean) =>
-  useQuery(
-    queryOptions({
-      queryKey: BUBBLE_KEY,
-      queryFn: enabled ? () => signed<BubbleAnswer>(() => request("/api/mentor/bubble", json("POST", {}))) : skipToken,
-      staleTime: 0,
-      refetchOnWindowFocus: true,
-      retry: false,
-    }),
-  )
+export const bubbleOptions = (enabled: boolean) =>
+  queryOptions({
+    queryKey: BUBBLE_KEY,
+    queryFn: enabled ? () => signed<BubbleAnswer>(() => request("/api/mentor/bubble", json("POST", {}))) : skipToken,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    retry: false,
+  })
+
+export const useBubble = (enabled: boolean) => useQuery(bubbleOptions(enabled))
 
 export const invalidatePractiseLeft = () => {
   void getQueryClient().invalidateQueries({ queryKey: PRACTISE_LEFT_KEY })

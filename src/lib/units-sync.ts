@@ -12,7 +12,7 @@ import { mutationOptions, queryOptions, useMutation } from "@tanstack/react-quer
 
 import { useMeAnswered } from "@/hooks/use-me"
 
-import { UNITS_KEY, UNIT_DETAILS_KEY } from "./account-keys"
+import { LINKS_KEY, UNITS_KEY, UNIT_DETAILS_KEY } from "./account-keys"
 import { invalidateMentorPanel } from "./mentor-panel-sync"
 import {
   type Pull,
@@ -29,7 +29,9 @@ import {
   usePullView,
 } from "./pull"
 import { getQueryClient } from "./query-client"
-import { type Unit, type UnitDraft, buildUnit, draftKey, isUnit, unitKey } from "./units-store"
+import { RECORDS_KEY } from "./records-sync"
+import { REVIEW_TODAY_KEY } from "./review-sync"
+import { type Unit, type UnitDraft, type UnitEnrich, buildUnit, draftKey, isUnit, unitKey } from "./units-store"
 
 export type { Reach } from "./pull"
 export { reachOf as reachOfError } from "./pull"
@@ -58,10 +60,7 @@ export const cachedUnit = (view: PullView<Unit>, id: string | null) =>
   id !== null && view.reach === "ok" ? view.rows.find(row => row.id === id) : undefined
 
 export const pullUnits = (): Promise<Reach> =>
-  fetchFresh(getQueryClient(), unitsQuery).then(
-    pull => pull.reach,
-    () => "unreachable",
-  )
+  fetchFresh(getQueryClient(), unitsQuery).then(pull => pull.reach, reachOf)
 
 export const authStateOf = (reach: string | null): AuthState =>
   reach === "signed-out" ? "signed-out" : reach === "ok" ? "signed-in" : "unknown"
@@ -159,6 +158,7 @@ export interface SourceChange {
   unit: Unit
   source: string
   senseZh: string
+  lemma: Pick<UnitEnrich, "lemmaKey" | "lemmaDisplay">
 }
 
 export const isUpdatePending = (unitId: string, source: string) =>
@@ -170,19 +170,19 @@ export const isUpdatePending = (unitId: string, source: string) =>
     },
   }) > 0
 
-const withContent =
-  (id: string, content: Pick<Unit, "contentSource" | "contentUpdatedAt"> & { senseZh: string }) =>
-  (rows: readonly Unit[]) =>
-    rows.map(row =>
-      row.id === id
-        ? {
-            ...row,
-            contentSource: content.contentSource,
-            contentUpdatedAt: content.contentUpdatedAt,
-            enrich: row.enrich && { ...row.enrich, senseZh: content.senseZh },
-          }
-        : row,
-    )
+type Content = Pick<Unit, "contentSource" | "contentUpdatedAt"> & { senseZh: string; lemma: SourceChange["lemma"] }
+
+const withContent = (id: string, content: Content) => (rows: readonly Unit[]) =>
+  rows.map(row =>
+    row.id === id
+      ? {
+          ...row,
+          contentSource: content.contentSource,
+          contentUpdatedAt: content.contentUpdatedAt,
+          enrich: row.enrich && { ...row.enrich, ...content.lemma, senseZh: content.senseZh },
+        }
+      : row,
+  )
 
 export const updateSourceOptions = mutationOptions({
   mutationKey: UPDATE_KEY,
@@ -192,12 +192,12 @@ export const updateSourceOptions = mutationOptions({
     if (!stored) throw new Error("unreachable")
     return stored
   },
-  onMutate: async ({ unit, source, senseZh }: SourceChange) => {
+  onMutate: async ({ unit, source, senseZh, lemma }: SourceChange) => {
     await holdPulls()
     changeRows<Unit>(
       getQueryClient(),
       UNITS_KEY,
-      withContent(unit.id, { contentSource: source, contentUpdatedAt: new Date().toISOString(), senseZh }),
+      withContent(unit.id, { contentSource: source, contentUpdatedAt: new Date().toISOString(), senseZh, lemma }),
       { unconfirmed: true },
     )
   },
@@ -215,13 +215,19 @@ export const updateSourceOptions = mutationOptions({
         contentSource: unit.contentSource,
         contentUpdatedAt: unit.contentUpdatedAt,
         senseZh: unit.enrich?.senseZh ?? "",
+        lemma: { lemmaKey: unit.enrich?.lemmaKey ?? "", lemmaDisplay: unit.enrich?.lemmaDisplay ?? "" },
       }),
       { unconfirmed: false },
     )
   },
-  onSettled: () => {
+  onSettled: (_stored, _error, { unit, lemma }) => {
     pullAfterWrite()
-    void getQueryClient().invalidateQueries({ queryKey: UNIT_DETAILS_KEY })
+    const client = getQueryClient()
+    void client.invalidateQueries({ queryKey: UNIT_DETAILS_KEY })
+    if (lemma.lemmaKey === unit.enrich?.lemmaKey) return
+    void client.invalidateQueries({ queryKey: RECORDS_KEY })
+    void client.invalidateQueries({ queryKey: REVIEW_TODAY_KEY })
+    void client.invalidateQueries({ queryKey: LINKS_KEY })
   },
 })
 

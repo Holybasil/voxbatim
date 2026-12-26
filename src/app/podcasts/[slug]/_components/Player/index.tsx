@@ -41,6 +41,7 @@ import { MoreDots } from "@/components/ui/more-dots"
 import { Slider } from "@/components/ui/slider"
 import { useMayBeSignedIn } from "@/hooks/use-me"
 import { crashSwitch } from "@/lib/crash-switch"
+import { pausedClause, pausedUntilOfError } from "@/lib/db-paused"
 import { LINK_VISIT_ENTRY, readEntry, replaceAddress, writeEntry } from "@/lib/entry-state"
 import { completionFor, crossedSpokenEnd, stoppedPastSpokenEnd } from "@/lib/episode-completions"
 import {
@@ -223,7 +224,9 @@ const Player = ({
         description:
           reach === "signed-out"
             ? "Sign in to mark episodes finished. Listening, captions and translations don't need it."
-            : "Couldn't reach the server, so this isn't marked finished. Nothing else was affected.",
+            : reach === "paused"
+              ? `${pausedClause(pausedUntilOfError(error))}, so this isn’t marked finished. Nothing else was affected.`
+              : "Couldn't reach the server, so this isn't marked finished. Nothing else was affected.",
         timeout: 8000,
         ...(reach === "signed-out"
           ? {
@@ -238,11 +241,14 @@ const Player = ({
   }
   const handleUnmarkFinished = () => {
     void unmark.mutateAsync(slug).catch((error: unknown) => {
+      const reach = reachOfError(error)
       toast.add({
         description:
-          reachOfError(error) === "signed-out"
+          reach === "signed-out"
             ? "Couldn’t unmark this episode. This browser is signed out."
-            : "Couldn’t unmark this episode. The server wasn’t reachable.",
+            : reach === "paused"
+              ? `Couldn’t unmark this episode. ${pausedClause(pausedUntilOfError(error))}.`
+              : "Couldn’t unmark this episode. The server wasn’t reachable.",
         timeout: 8000,
       })
     })

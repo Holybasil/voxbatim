@@ -1,7 +1,7 @@
 "use client"
 
 import clsx from "clsx"
-import { Bookmark, BookmarkPlus, CircleCheckBig, Diff, Eye, TextPen } from "lucide-react"
+import { Bookmark, BookmarkPlus, CircleCheckBig, Diff, GraphHub, TextPen } from "lucide-react"
 import { AnimatePresence, useReducedMotion } from "motion/react"
 import * as m from "motion/react-m"
 
@@ -11,7 +11,7 @@ import ExpressionExplanation from "@/components/ExpressionExplanation"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { useSaveExpression } from "@/hooks/use-save-expression"
-import { type CardSources, cardState, expressionAt, expressionFor } from "@/lib/card-source"
+import { type CardSources, cardState, diffBase, expressionAt, expressionFor } from "@/lib/card-source"
 import type { PlacedExpression } from "@/lib/sentence-analysis"
 import type { DiffKind } from "@/lib/text-diff"
 import type { ExpressionDetail } from "@/lib/unit-details"
@@ -30,7 +30,9 @@ export interface CardControls {
   diffing: DiffTarget | null
   updated: ReadonlySet<string>
   onDiff: (target: DiffTarget) => void
+  onDiffShown: (card: HTMLElement) => void
   onView?: (unit: Unit, from: DOMRect) => void
+  hasRelated?: (lemmaKey: string) => boolean
   onUpdate: (input: {
     draft: UnitDraft
     unit: Unit | undefined
@@ -43,7 +45,7 @@ export interface CardControls {
 
 export const updatedKey = (source: string, span: string) => `${source}\u0000${span}`
 
-const FIELDS = ["sense_zh", "note_zh", "example_en", "example_zh"] as const
+const FIELDS = ["lemma", "sense_zh", "note_zh", "example_en", "example_zh"] as const
 
 const sameContent = (a: ExpressionDetail, b: ExpressionDetail) => FIELDS.every(field => a[field] === b[field])
 
@@ -79,13 +81,24 @@ const ExpressionCard = ({
         ? "saved"
         : "unsaved"
   const updatedHere = state === "saved" && source !== null && !!controls?.updated.has(updatedKey(source, span))
-  const mode = state === "updatable" || state === "revision" ? "update" : updatedHere ? "check" : "bookmark"
+  const mode =
+    state === "superseded"
+      ? null
+      : state === "updatable" || state === "revision"
+        ? "update"
+        : updatedHere
+          ? "check"
+          : "bookmark"
 
   const found = source === null && unit && controls ? expressionFor(unit, controls.sources) : null
-  const current: ExpressionDetail = found ? { ...found, lemma: expression.lemma } : expression
+  const current: ExpressionDetail = found
+    ? { ...found, lemma: unit?.enrich?.lemmaDisplay ?? expression.lemma }
+    : expression
   const diffing = controls?.diffing ?? null
+  const host =
+    controls && diffing && diffing.span === span ? diffBase(unit, diffing.source, controls.sources, span) : null
   const target =
-    source === null && controls && diffing && diffing.span === span
+    controls && diffing && host !== null && host === (source ?? "")
       ? expressionAt(controls.sources, diffing.source, span)
       : null
   const pressed = source !== null && diffing?.source === source && diffing.span === span
@@ -113,7 +126,7 @@ const ExpressionCard = ({
 
   const contentKey = [drawn?.from, drawn?.to, current]
     .map(detail => (detail ? FIELDS.map(field => detail[field]).join("\u0000") : ""))
-    .concat(fading ?? "")
+    .concat(fading ?? "", state === "superseded" ? "superseded" : "")
     .join("\u0001")
 
   const swap = {
@@ -124,16 +137,16 @@ const ExpressionCard = ({
   } as const
 
   return (
-    <li
-      ref={item}
-      tabIndex={-1}
-      data-diffing={target ? "" : undefined}
-      className="flex gap-3 rounded-card bg-raised/60 p-4 outline-hidden"
-    >
-      <AutoHeight className="min-w-0 flex-1" contentKey={contentKey}>
+    <li ref={item} tabIndex={-1} className="flex gap-3 rounded-card bg-raised/60 p-4 outline-hidden">
+      <AutoHeight
+        className="min-w-0 flex-1"
+        contentKey={contentKey}
+        onSettled={target ? () => item.current && controls?.onDiffShown(item.current) : undefined}
+      >
         <ExpressionExplanation
           detail={drawn ? drawn.from : current}
           label={label}
+          summary={state === "superseded" ? "Updated below" : undefined}
           diffWith={
             drawn
               ? { to: drawn.to, render: (from, to) => <DiffText from={from} to={to} fading={fading}></DiffText> }
@@ -141,10 +154,11 @@ const ExpressionCard = ({
           }
         ></ExpressionExplanation>
       </AutoHeight>
-      {draft && (
+      {!draft && !streaming && source === null && <div aria-hidden="true" className="size-11 shrink-0"></div>}
+      {(draft || streaming) && (
         <div className="grid shrink-0 justify-items-end self-start *:col-start-1 *:row-start-1">
           <AnimatePresence initial={false}>
-            {mode === "update" && source !== null && controls && (
+            {mode === "update" && draft && source !== null && controls && (
               <m.div key="update" {...swap} className="flex flex-col items-end gap-1">
                 <Button
                   size="sm"
@@ -183,25 +197,34 @@ const ExpressionCard = ({
             )}
             {mode === "bookmark" && (
               <m.div key="bookmark" {...swap} className="flex">
-                {state === "saved" && unit && controls?.onView && (
+                <Button
+                  variant="icon"
+                  disabled={!draft}
+                  aria-label={state === "saved" ? `Remove “${label}” from saved` : `Save “${label}”`}
+                  onClick={() => {
+                    if (!draft) return
+                    if (controls && cardState(undefined, source, controls.sources, expression.span) === "revision")
+                      item.current?.focus({ preventScroll: true })
+                    toggleSaved({ ...draft, contentSource: source ?? "" }, label)
+                  }}
+                >
+                  <Bookmark className={clsx(state === "saved" && "fill-current")}></Bookmark>
+                </Button>
+                {state === "saved" && unit && controls?.onView ? (
                   <Button
                     variant="icon"
                     aria-label={`Open “${label}”`}
                     aria-haspopup="dialog"
+                    disabled={!unit.enrich || !controls.hasRelated?.(unit.enrich.lemmaKey)}
                     onClick={() => {
                       if (item.current) controls.onView?.(unit, item.current.getBoundingClientRect())
                     }}
                   >
-                    <Eye></Eye>
+                    <GraphHub></GraphHub>
                   </Button>
+                ) : (
+                  source === null && controls?.onView && <span aria-hidden="true" className="size-11"></span>
                 )}
-                <Button
-                  variant="icon"
-                  aria-label={state === "saved" ? `Remove “${label}” from saved` : `Save “${label}”`}
-                  onClick={() => toggleSaved({ ...draft, contentSource: source ?? "" }, label)}
-                >
-                  <Bookmark className={clsx(state === "saved" && "fill-current")}></Bookmark>
-                </Button>
               </m.div>
             )}
           </AnimatePresence>

@@ -6,6 +6,7 @@ import { useContext, useMemo } from "react"
 import { flushSync } from "react-dom"
 
 import { useMe } from "@/hooks/use-me"
+import { pausedNoteSave, pausedUntilOfError } from "@/lib/db-paused"
 import { occurrenceAt } from "@/lib/episode-intent"
 import { type KnowledgeNote, noteAnchor } from "@/lib/knowledge-note"
 import { type PlacedNote, lineOwners, notesIn, tapLine } from "@/lib/note-lines"
@@ -155,8 +156,12 @@ export const useNoteFlow = (slug: string, segments: TranscriptSegment[], notes: 
         failure => {
           const now = draftFor(id)
           if (now) keepDraft({ ...now, base, includes })
-          if (reachOf(failure) === "signed-out") askToSignIn()
-          else toast.add({ description: "Couldn’t save" })
+          const reach = reachOf(failure)
+          if (reach === "signed-out") askToSignIn()
+          else
+            toast.add({
+              description: reach === "paused" ? pausedNoteSave(pausedUntilOfError(failure)) : "Couldn’t save",
+            })
         },
       )
   }

@@ -6,7 +6,7 @@ import { X } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import EpisodeLink from "@/components/EpisodeLink"
 import { useEpisodes } from "@/components/EpisodesProvider"
@@ -29,10 +29,10 @@ import {
 } from "@/lib/mentor-overview"
 import { type Signed, useBubble, usePractiseLeft } from "@/lib/mentor-panel-sync"
 import type { RecordsTarget } from "@/lib/records"
-import { PRACTISE_NEXT_HASH, isRecordsPath, recordsPath } from "@/lib/records-route"
-import { useRecordsWeek } from "@/lib/records-sync"
+import { PRACTISE_NEXT_HASH, RECORDS_PATH, isRecordsPath, recordsPath } from "@/lib/records-route"
 import { localDay, statusQuery } from "@/lib/review-sync"
 import { useMentorPanel } from "@/stores/mentor-panel"
+import { leaveRecords, useRecordsVisit } from "@/stores/records-visit"
 
 const LAUNCHER_ATTRIBUTE = "data-mentor-launcher"
 
@@ -44,7 +44,8 @@ export const focusLauncher = () =>
 const answerOf = <T,>(query: { data?: Signed<T>; isError: boolean }) =>
   query.data?.reach === "ok" ? query.data.data : query.isError || query.data?.reach === "signed-out" ? null : undefined
 
-const useBubbleInputs = (pathname: string, today: string): BubbleInputs => {
+const useBubbleInputs = (pathname: string, today: string, onRecords: boolean): BubbleInputs => {
+  const visit = useRecordsVisit()
   const status = useQuery(statusQuery(localDay(new Date()), true))
   const left = answerOf(usePractiseLeft())
   const answer = answerOf(useBubble(true))
@@ -52,6 +53,7 @@ const useBubbleInputs = (pathname: string, today: string): BubbleInputs => {
   const progress = useProgress()
   const completions = useCompletions()
   const practise = left === undefined ? undefined : (left?.practise ?? null)
+  const here = onRecords ? visit.shown : null
   const current = halfHeard(episodes, progress.rows, completions.rows)
   return {
     answer,
@@ -64,27 +66,10 @@ const useBubbleInputs = (pathname: string, today: string): BubbleInputs => {
           ? { slug: current.slug, name: current.name }
           : null,
     page: bubblePageOf(pathname, practise?.start ?? null),
+    here,
+    reading: onRecords && visit.reading,
     today,
   }
-}
-
-const PractiseHere = ({ start }: { start: string }) => {
-  const note = useRecordsWeek(start, { freshSince: 0 }).data?.note
-  const row = note?.practise.find(entry => !entry.done)
-  const word = note?.shadow.find(entry => !entry.done)
-  const practise = async () => {
-    if (!note) return
-    const session = await import("@/lib/mentor-session-sync")
-    if (row)
-      session.startPracticeFromRecords({ overviewId: note.overviewId, period: note.period, rows: note.practise, row })
-    else if (word)
-      session.startShadowPractice({ overviewId: note.overviewId, week: start, words: note.shadow, word: word.word })
-  }
-  return (
-    <Button size="sm" disabled={!row && !word} onClick={() => void practise()}>
-      Practice
-    </Button>
-  )
 }
 
 const Actions = ({ bubble }: { bubble: Exclude<Bubble, null> }) => {
@@ -143,8 +128,6 @@ const Actions = ({ bubble }: { bubble: Exclude<Bubble, null> }) => {
           Practice
         </Button>
       )
-    case "practise-here":
-      return <PractiseHere start={bubble.start}></PractiseHere>
     case "continue":
       return (
         <Button size="sm" render={<EpisodeLink href={`/podcasts/${bubble.slug}`} />}>
@@ -162,7 +145,12 @@ const BubbleCard = () => {
   const [quiet, setQuiet] = useState<string | null>(null)
   if (quiet !== null && quiet !== section) setQuiet(null)
   const today = localDayKey(new Date())
-  const bubble = bubbleOf(useBubbleInputs(pathname, today), dismissedOn(dismissed, today))
+  const onRecords = section === RECORDS_PATH
+  const left = useRecordsVisit(state => !onRecords && (state.reading || state.shown !== null))
+  useEffect(() => {
+    if (left) leaveRecords()
+  }, [left])
+  const bubble = bubbleOf(useBubbleInputs(pathname, today, onRecords), dismissedOn(dismissed, today))
   if (!bubble || quiet === section) return null
 
   return (

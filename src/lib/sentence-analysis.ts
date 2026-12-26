@@ -1,7 +1,7 @@
 import { inert } from "../../shared/inert.ts"
 import { lemmaKey } from "../../shared/lemma-key.ts"
 import contract from "../../shared/sentence-analysis.json"
-import { type JsonSchema, matchesSchema, spanOf } from "../../shared/sentence-analysis.ts"
+import { type JsonSchema, matchesSchema, placeExpressions } from "../../shared/sentence-analysis.ts"
 import type { SavedBeforeItem } from "./learner-context"
 import { text } from "./units-payload"
 import { type UnitEnrich } from "./units-store"
@@ -58,6 +58,7 @@ export interface LearnerPicks {
 export type ModelAnalysis = Analysis & LearnerPicks
 
 export interface AskReply {
+  entries_to_give: string[]
   answer_zh: string
   expressions: Expression[]
   based_on: string[]
@@ -103,11 +104,9 @@ export const isAskReply = (value: unknown): value is AskReply => matchesSchema(v
 export const isExpressionList = (value: unknown): value is Expression[] =>
   matchesSchema(value, ANALYZE_SCHEMA.properties!.expressions)
 
-export const placeExpressions = (expressions: Expression[], sentence: string): PlacedExpression[] =>
-  expressions.flatMap(expression => {
-    const span = spanOf(expression, sentence)
-    return span === null ? [] : [{ ...expression, span }]
-  })
+export { placeExpressions }
+
+export { plannedMismatch } from "../../shared/sentence-analysis.ts"
 
 const settledItems = <T>(record: Record<string, unknown>, key: string, closed: boolean, schema: JsonSchema): T[] => {
   const value = record[key]
@@ -140,12 +139,16 @@ export const draftReply = (partial: unknown): string => {
   return typeof answer === "string" ? answer : ""
 }
 
-export const enrichOf = (expression: Expression): UnitEnrich | null => {
+export const lemmaOf = (expression: Pick<Expression, "lemma">) => {
   const key = lemmaKey(expression.lemma)
-  if (key === "") return null
+  return key === "" ? null : { lemmaKey: key, lemmaDisplay: expression.lemma.trim() }
+}
+
+export const enrichOf = (expression: Expression): UnitEnrich | null => {
+  const lemma = lemmaOf(expression)
+  if (!lemma) return null
   return {
-    lemmaKey: key,
-    lemmaDisplay: expression.lemma.trim(),
+    ...lemma,
     pos: expression.pos,
     lexicalType: expression.type,
     senseZh: expression.sense_zh.trim(),

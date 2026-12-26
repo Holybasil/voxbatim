@@ -873,7 +873,7 @@ describe("the day's record", () => {
       picks,
     })
     assert.match(withPicks, /<come_back_rows>\n- c1 · to be fair#0 “to be fair” · missed in review\n/)
-    assert.match(withPicks, /<got_it_rows>\n- g1 · word manager · fixed while shadowing\n<\/got_it_rows>/)
+    assert.match(withPicks, /<got_it_rows>\n- g1 · word “manager” · fixed while shadowing\n<\/got_it_rows>/)
     assert.match(
       withPicks,
       /<remember_rows>\n- r1 · a question on “I'll pick you up\.” in 《Ep A》: “Why up\?”\n<\/remember_rows>/,
@@ -946,6 +946,154 @@ describe("the day's record", () => {
         result.problems.some(problem => expected.test(problem)),
         String(expected),
       )
+  })
+
+  it("keeps one row per title in a section, folding later rows on the same phrase into the first", () => {
+    const line = "Maybe take a broader approach, they are like."
+    const question = (id, text) => ({
+      id,
+      kind: "question",
+      ref: null,
+      title: null,
+      sources: ["asked"],
+      slug: "ep-a",
+      line,
+      question: text,
+      keys: [],
+      keyTitle: null,
+    })
+    const asked = {
+      comeBack: [],
+      gotIt: [],
+      remember: [
+        question("r1", "What does take a broader approach mean?"),
+        question("r2", "Why is are like worth learning?"),
+        question("r3", "Why isn't it in worth learning?"),
+      ],
+    }
+    const write = third =>
+      checkDay(
+        answer({
+          come_back: { rows: [] },
+          got_it: { rows: [] },
+          remember: {
+            text_zh: "都围绕同一句话。",
+            rows: [
+              row("r1", "你问它是什么意思、为什么没进值得学：就是把网撒得更广。", "take a broader approach"),
+              row("r2", "你问 are like 为什么值得学。", "are like"),
+              third,
+            ],
+          },
+        }),
+        { picks: asked },
+      )
+    const folded = write(row("r3", "", "Take a broader approach"))
+    assert.deepEqual(
+      folded.sections.remember!.rows.map(kept => kept.title),
+      ["take a broader approach", "are like"],
+    )
+    assert.deepEqual(folded.problems, [])
+    const twice = write(row("r3", "你问为什么没进值得学。", "take a broader approach"))
+    assert.deepEqual(
+      twice.sections.remember!.rows.map(kept => kept.title),
+      ["take a broader approach", "are like"],
+    )
+    assert.ok(twice.problems.some(problem => /remember r3: dropped \(same title as r1\)/.test(problem)))
+    const sameName = checkDay(
+      answer({
+        come_back: { rows: [row("c1", "复习时没想起来，练习里也错了。"), row("c2", "")] },
+        got_it: { rows: [] },
+        remember: { rows: [] },
+      }),
+      {
+        picks: {
+          comeBack: [
+            { id: "c1", kind: "key", ref: "run#1", title: "run", sources: ["missed_review"] },
+            { id: "c2", kind: "key", ref: "run#2", title: "run", sources: ["wrong_practice"] },
+          ],
+          gotIt: [],
+          remember: [],
+        },
+      },
+    )
+    assert.deepEqual(
+      sameName.sections.comeBack!.rows.map(kept => [kept.title, kept.label]),
+      [["run", "Missed in review · missed in practice"]],
+    )
+    assert.deepEqual(sameName.problems, [])
+    const unquoted = checkDay(answer({ come_back: { rows: [row("c1", "复习时没想起来。"), row("c2", "")] } }), {
+      picks: {
+        comeBack: [
+          { id: "c1", kind: "key", ref: "run#1", title: "run", sources: ["missed_review"] },
+          { id: "c2", kind: "key", ref: "run#2", title: "run", sources: ["missed_review"], answer: "跑步" },
+        ],
+        gotIt: [],
+        remember: [],
+      },
+    })
+    assert.equal(unquoted.sections.comeBack!.rows.length, 1)
+    assert.ok(unquoted.problems.some(problem => /come_back c2: folded into c1, which leaves out .*跑步/.test(problem)))
+    const lostFirst = checkDay(answer({ come_back: { rows: [row("c1", "复习时没想起来。"), row("c2", "")] } }), {
+      picks: {
+        comeBack: [
+          { id: "c1", kind: "key", ref: "run#1", title: "run", sources: ["missed_review"], answer: "跑步" },
+          { id: "c2", kind: "key", ref: "run#2", title: "run", sources: ["wrong_practice"] },
+        ],
+        gotIt: [],
+        remember: [],
+      },
+    })
+    assert.equal(lostFirst.sections.comeBack, null)
+    assert.equal(lostFirst.failed, false)
+    assert.match(lostFirst.retryNote!, /lost c1/)
+    assert.equal(sameName.retryNote, null)
+    const offLine = write(row("r3", "", "takes a broad approach"))
+    assert.equal(
+      checkDay(
+        answer({
+          come_back: { rows: [] },
+          got_it: { rows: [] },
+          remember: {
+            rows: [
+              row("r1", "你问它的意思。", "takes a broad approach"),
+              row("r2", "你问 are like。", "are like"),
+              row("r3", "", "takes a broad approach"),
+            ],
+          },
+        }),
+        { picks: asked },
+      ).retryNote?.includes("lost r1"),
+      true,
+    )
+    assert.equal(offLine.retryNote, null)
+    const withSaved = checkDay(
+      answer({
+        come_back: { rows: [] },
+        got_it: { rows: [] },
+        remember: {
+          rows: [row("r1", "你问它是什么意思：就是把网撒得更广。", "take a broader approach"), row("r2", "")],
+        },
+      }),
+      {
+        picks: {
+          comeBack: [],
+          gotIt: [],
+          remember: [
+            asked.remember[0],
+            { id: "r2", kind: "key", ref: "broader approach#1", title: "Take a broader approach", sources: ["saved"] },
+          ],
+        },
+      },
+    )
+    assert.deepEqual(
+      withSaved.sections.remember!.rows.map(kept => [kept.title, kept.label]),
+      [["take a broader approach", "Asked the mentor · saved"]],
+    )
+    const apart = write(row("r3", "你问为什么没进值得学。", "broader"))
+    assert.deepEqual(
+      apart.sections.remember!.rows.map(kept => kept.title),
+      ["take a broader approach", "are like", "broader"],
+    )
   })
 
   it("asks again when nothing at all could be kept", () => {

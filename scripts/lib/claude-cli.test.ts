@@ -20,7 +20,10 @@
  *    `null`, not a default — a default is exactly the bug being removed, reintroduced one layer down.
  */
 import assert from "node:assert/strict"
-import { describe, it } from "node:test"
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { after, describe, it } from "node:test"
 
 import {
   NO_TOKENS,
@@ -28,6 +31,7 @@ import {
   childEnv,
   claudeArgs,
   exitDetail,
+  findClaude,
   formatTokens,
   resolvedModel,
   tokensUsed,
@@ -201,5 +205,41 @@ describe("exitDetail", () => {
   it("falls back to raw stdout, then to a placeholder", () => {
     assert.equal(exitDetail("not json\n", ""), "not json")
     assert.equal(exitDetail("", ""), "(no output)")
+  })
+})
+
+describe("findClaude", () => {
+  const root = mkdtempSync(join(tmpdir(), "find-claude-"))
+  after(() => rmSync(root, { recursive: true, force: true }))
+  const place = (dir: string, mode = 0o755) => {
+    mkdirSync(dir, { recursive: true })
+    const path = join(dir, "claude")
+    writeFileSync(path, "#!/bin/sh\n")
+    chmodSync(path, mode)
+    return path
+  }
+  const onPath = place(join(root, "bin"))
+  const home = join(root, "home")
+  const local = place(join(home, ".local", "bin"))
+  const emptyHome = join(root, "empty-home")
+  mkdirSync(emptyHome)
+
+  it("takes the one on PATH first", () => {
+    assert.equal(findClaude({ PATH: `/nonexistent:${join(root, "bin")}`, HOME: home }), onPath)
+  })
+
+  it("falls back to ~/.local/bin/claude when PATH has none, as in a non-interactive shell", () => {
+    assert.equal(findClaude({ PATH: "/usr/bin:/bin", HOME: home }), local)
+  })
+
+  it("gives null when neither has one", () => {
+    assert.equal(findClaude({ PATH: "/usr/bin:/bin", HOME: emptyHome }), null)
+    assert.equal(findClaude({}), null)
+  })
+
+  it("skips a file that is not executable", () => {
+    const plain = join(root, "plain")
+    place(plain, 0o644)
+    assert.equal(findClaude({ PATH: plain, HOME: emptyHome }), null)
   })
 })

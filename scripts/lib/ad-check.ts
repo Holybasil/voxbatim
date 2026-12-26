@@ -3,14 +3,17 @@ import { readFileSync } from "node:fs"
 
 import {
   type AlignedSeam,
+  type CutJoin,
   DEFAULTS,
   type PlannedSeam,
   type SeamWord,
   type SilenceLevel,
+  type WordsFile,
   adFlagsFromCuts,
   alignSeam,
   containment,
   cutSentences,
+  cutTrimmed,
   cutsInOrder,
   episodeWords,
   locateInMaster,
@@ -19,14 +22,17 @@ import {
   planCuts,
   trigramsOf,
 } from "./ad-cuts.ts"
+import { splitWords } from "./align-words.ts"
 import { cuesToVtt } from "./decode-runaway.ts"
 import type { Span } from "./silence.ts"
 import { ffprobeDuration } from "./trim-audio.ts"
-import { type Cue, cuesToSentences, timestampToSeconds } from "./vtt-to-sentences.ts"
+import { type Cue, type Sentence, cuesToSentences, timestampToSeconds } from "./vtt-to-sentences.ts"
+import { offsetsByRow } from "./word-times.ts"
 
 export const EDGE_SILENCE_MAX_SECONDS = 30
 export const AD_CHECK_FILE = "ad-check.json"
 export const AD_PROPOSAL_FILE = "ad-proposal.json"
+export const AD_SPONSORS_FILE = "ad-sponsors.json"
 const MIXED_MIN_WORDS = 3
 const LOCATE_WORDS = 15
 const LOCATE_MIN_TRIGRAMS = 4
@@ -54,9 +60,10 @@ interface Hit {
   urls: string[]
 }
 
-interface Range {
+export interface Range {
   first: number
   last: number
+  fromWord?: string
 }
 
 const AD_PHRASES = [
@@ -275,13 +282,16 @@ export function mixedByApple(lines: readonly Cue[], ranges: readonly Range[], ap
 
 export function parseRanges(spec: string, lineCount: number): Range[] {
   const ranges = spec.split(",").map(part => {
-    const m = part.trim().match(/^(\d+)(?:-(\d+))?$/)
-    if (!m) throw new Error(`Invalid range ${JSON.stringify(part)}: use first-last, 1-based line numbers`)
+    const m = part.trim().match(/^(\d+)(?::([^\s,-]+))?(?:-(\d+))?$/)
+    if (!m)
+      throw new Error(
+        `Invalid range ${JSON.stringify(part)}: use first-last, 1-based line numbers, first:Word to start at a word`,
+      )
     const first = Number(m[1])
-    const last = Number(m[2] ?? m[1])
+    const last = Number(m[3] ?? m[1])
     if (first < 1 || last > lineCount) throw new Error(`Range ${part} is outside lines 1–${lineCount}`)
     if (last < first) throw new Error(`Range ${part} runs backwards`)
-    return { first: first - 1, last: last - 1 }
+    return { first: first - 1, last: last - 1, ...(m[2] && { fromWord: m[2] }) }
   })
   ranges.sort((a, b) => a.first - b.first)
   ranges.forEach((r, i) => {
@@ -324,6 +334,92 @@ export function placeSeams(plan: ReturnType<typeof proposalPlan>, measure: Measu
     return { ...seam, at: null, reason: `${result.at.toFixed(2)}s would leave a cut running backwards or into another` }
   })
   return { cuts, seams }
+}
+
+export interface Split {
+  lines: Cue[]
+  ranges: Range[]
+  origin: { line: number; part: "whole" | "before" | "after"; full: string }[]
+}
+
+export function splitAtWords(lines: readonly Cue[], ranges: readonly Range[], words: WordsFile | null): Split {
+  const at = new Map<number, number>()
+  const timed: (number[] | null)[] = offsetsByRow(lines, words)
+  for (const { first, fromWord } of ranges) {
+    if (!fromWord) continue
+    const offsets = timed[first]
+    if (!offsets) throw new Error(`Line ${first + 1} has no word times to cut from «${fromWord}»`)
+    const tokens = splitWords(lines[first].text)
+    const w = tokens.findIndex((t, i) => i > 0 && t === fromWord)
+    if (w === -1) throw new Error(`Line ${first + 1} has no word «${fromWord}» after its first`)
+    if (offsets.length !== tokens.length) throw new Error(`Line ${first + 1}'s word times do not match its words`)
+    at.set(first, w)
+  }
+  const out: Split = { lines: [], ranges: [], origin: [] }
+  const index: number[] = []
+  lines.forEach((line, i) => {
+    index.push(out.lines.length)
+    const w = at.get(i)
+    if (w === undefined) {
+      out.lines.push(line)
+      out.origin.push({ line: i, part: "whole", full: line.text })
+      return
+    }
+    const tokens = splitWords(line.text)
+    const t = line.start + timed[i]![w] / 1000
+    out.lines.push({ ...line, end: t, text: tokens.slice(0, w).join(" ") })
+    out.lines.push({ ...line, start: t, text: tokens.slice(w).join(" ") })
+    out.origin.push({ line: i, part: "before", full: line.text }, { line: i, part: "after", full: line.text })
+  })
+  out.ranges = ranges.map(({ first, last }) => ({ first: index[first] + (at.has(first) ? 1 : 0), last: index[last] }))
+  return out
+}
+
+export function shippedJoins(split: Split, cuts: readonly Span[], keeps: readonly number[]): CutJoin[] {
+  const keep = new Set(keeps)
+  return split.ranges.map(({ first, last }, k) => {
+    const from = keep.has(first) ? first + 1 : first
+    const to = keep.has(last) ? last - 1 : last
+    const before = split.origin[from - 1]
+    const after = split.origin[to + 1]
+    return {
+      cut: [cuts[k][0], cuts[k][1]],
+      before: before && {
+        line: before.line,
+        text: before.part === "before" ? split.lines[from - 1].text : before.full,
+      },
+      after: after && { line: after.line, text: after.full },
+    }
+  })
+}
+
+type Simulate = (
+  cuts: readonly Span[],
+  keeps?: readonly number[],
+) => { removed: number[]; added: string[]; warnings: string[] }
+
+export function shippedSimulator(rows: readonly Sentence[], split: Split): Simulate {
+  return (cuts, keeps = []) => {
+    try {
+      const result = cutTrimmed({ sentences: rows, words: null, cuts, joins: shippedJoins(split, cuts, keeps) })
+      const indexOf = (line: number, part: Split["origin"][number]["part"]) =>
+        split.origin.findIndex(o => o.line === line && o.part === part)
+      const removed = result.dropped.map(d => indexOf(d.line, "whole")).filter(j => j !== -1)
+      const added: string[] = []
+      for (const r of result.retexted) {
+        const head = indexOf(r.line, "before")
+        if (head !== -1 && r.to === split.lines[head].text) removed.push(head + 1)
+        else added.push(r.to)
+      }
+      for (const d of result.dropped) {
+        const head = indexOf(d.line, "before")
+        if (head !== -1) removed.push(head, head + 1)
+      }
+      return { removed: [...new Set(removed)].sort((a, b) => a - b), added, warnings: [] }
+    } catch (e) {
+      return { removed: [], added: [], warnings: [(e as Error).message] }
+    }
+  }
 }
 
 const DIFF_LOOKAHEAD_LINES = 200
@@ -405,7 +501,8 @@ interface Reason {
   text: string
 }
 
-const quote = (lines: readonly Cue[], i: number) => `line ${i + 1} «${lines[i].text}»`
+const lineName = (i: number) => `line ${i + 1}`
+const quote = (lines: readonly Cue[], i: number, name = lineName) => `${name(i)} «${lines[i].text}»`
 
 function nearest(ranges: readonly Range[], line: number) {
   let best = 0
@@ -444,13 +541,14 @@ function plansFor(
   failing: readonly Failing[],
   {
     lines,
-    cues,
     ranges,
     cuts,
     duration,
-  }: Pick<JudgeInput, "lines" | "cues" | "ranges"> & {
+    simulate,
+  }: Pick<JudgeInput, "lines" | "ranges"> & {
     cuts: readonly Span[]
     duration: number
+    simulate: Simulate
   },
 ): CutPlan[] {
   const combos = failing
@@ -464,7 +562,7 @@ function plansFor(
     const expected = inRanges(ranges)
     for (const k of keeps) expected.delete(k)
     if (ranges.some(({ first, last }) => keeps.filter(k => k >= first && k <= last).length > last - first)) return []
-    const sim = simulateCut(cues, lines, next)
+    const sim = simulate(next, keeps)
     if (sim.added.length || sim.warnings.length) return []
     if (sim.removed.length !== expected.size || sim.removed.some(i => !expected.has(i))) return []
     return [{ cuts: next, choices, keeps }]
@@ -484,9 +582,23 @@ interface JudgeInput {
   mixed: ReadonlySet<number>
   appleMixed: ReadonlySet<number>
   duration?: number
+  simulate?: Simulate
+  tool?: string
+  name?: (line: number) => string
 }
 
-export function judgeProposal({ lines, cues, ranges, placed, mixed, appleMixed, duration }: JudgeInput) {
+export function judgeProposal({
+  lines,
+  cues,
+  ranges,
+  placed,
+  mixed,
+  appleMixed,
+  duration,
+  simulate = cuts => simulateCut(cues, lines, cuts),
+  tool = "retrim.ts --cut",
+  name = lineName,
+}: JudgeInput) {
   const reasons: Reason[] = []
   const end = duration ?? lines.at(-1)!.end
   if (placed.cuts.length !== ranges.length)
@@ -502,7 +614,7 @@ export function judgeProposal({ lines, cues, ranges, placed, mixed, appleMixed, 
       reasons.push({
         range: s.cut,
         edges: [s.edge],
-        text: `the seam at the ${s.edge} of line ${line + 1} found no pause: ${s.reason}`,
+        text: `the seam at the ${s.edge} of ${name(line)} found no pause: ${s.reason}`,
       })
     }
   const firstWord = (i: number) => normalizeWords(lines[i].text)[0]
@@ -520,7 +632,7 @@ export function judgeProposal({ lines, cues, ranges, placed, mixed, appleMixed, 
       reasons.push({
         range: s.cut,
         edges: [s.edge],
-        text: `the seam at the ${s.edge} of line ${ad + 1} falls between «${s.between[0]}» and «${s.between[1]}», not where lines ${Math.min(episode, ad) + 1} and ${Math.max(episode, ad) + 1} meet`,
+        text: `the seam at the ${s.edge} of ${name(ad)} falls between «${s.between[0]}» and «${s.between[1]}», not where ${name(Math.min(episode, ad))} and ${name(Math.max(episode, ad))} meet`,
       })
   }
   ranges.forEach(({ first, last }, k) => {
@@ -533,29 +645,29 @@ export function judgeProposal({ lines, cues, ranges, placed, mixed, appleMixed, 
           reasons.push({
             range: k,
             edges: [...(line === first ? ["start" as const] : []), ...(line === last ? ["end" as const] : [])],
-            text: `line ${line + 1} also holds episode words (${why})`,
+            text: `${name(line)} also holds episode words (${why})`,
           })
   })
   if (placed.cuts.length === ranges.length) {
-    const sim = simulateCut(cues, lines, placed.cuts)
+    const sim = simulate(placed.cuts)
     const expected = inRanges(ranges)
     for (const i of sim.removed)
       if (!expected.has(i))
         reasons.push({
           ...nearest(ranges, i),
-          text: `retrim.ts --cut would remove ${quote(lines, i)}, which is not part of the ad`,
+          text: `${tool} would remove ${quote(lines, i, name)}, which is not part of the ad`,
         })
     for (const i of expected)
       if (!sim.removed.includes(i))
-        reasons.push({ ...nearest(ranges, i), text: `retrim.ts --cut would leave the ad's ${quote(lines, i)}` })
+        reasons.push({ ...nearest(ranges, i), text: `${tool} would leave the ad's ${quote(lines, i, name)}` })
     for (const text of sim.added) {
       const from = lines.findIndex(l => l.text.includes(text))
       reasons.push({
         ...(from === -1 ? { range: null, edges: [] } : nearest(ranges, from)),
-        text: `retrim.ts --cut would split a line, leaving «${text}»`,
+        text: `${tool} would split a line, leaving «${text}»`,
       })
     }
-    for (const w of sim.warnings) reasons.push({ range: null, edges: [], text: `retrim.ts --cut would warn: ${w}` })
+    for (const w of sim.warnings) reasons.push({ range: null, edges: [], text: `${tool} would warn: ${w}` })
   }
 
   const texts = unique(reasons.map(r => r.text))
@@ -573,7 +685,7 @@ export function judgeProposal({ lines, cues, ranges, placed, mixed, appleMixed, 
       reasons: [...texts, `${failing.size} seams fail, more than ${MAX_FAILING_SEAMS}: better left in than cut wrong`],
       verdict: NO_SAFE_CUT,
     }
-  const plans = plansFor([...failing.values()], { lines, cues, ranges, cuts: placed.cuts, duration: end })
+  const plans = plansFor([...failing.values()], { lines, ranges, cuts: placed.cuts, duration: end, simulate })
   return plans.length >= 2 ? { ...none, plans, verdict: TWO_CUTS } : { ...none, verdict: NO_SAFE_CUT }
 }
 
@@ -693,6 +805,7 @@ interface AdCheckArgs {
   captions: "csv" | "source"
   audio: string | null
   propose: string | null
+  shipped: boolean
   mixed: number[]
   verdict: Verdict | null
   notAd: number[]
@@ -704,6 +817,7 @@ export function parseAdCheckArgs(argv: readonly string[]): AdCheckArgs {
     captions: "csv",
     audio: null,
     propose: null,
+    shipped: false,
     verdict: null,
     mixed: [],
     notAd: [],
@@ -722,6 +836,7 @@ export function parseAdCheckArgs(argv: readonly string[]): AdCheckArgs {
       args.captions = v
     } else if (a === "--audio") args.audio = value(++i, a)
     else if (a === "--propose") args.propose = value(++i, a)
+    else if (a === "--shipped") args.shipped = true
     else if (a === "--verdict") {
       const v = value(++i, a)
       if (!VERDICTS.includes(v as Verdict)) throw new Error(`--verdict takes ${VERDICTS.join(", ")}`)
@@ -736,6 +851,9 @@ export function parseAdCheckArgs(argv: readonly string[]): AdCheckArgs {
   if (!args.slug) throw new Error("Missing slug")
   if (args.propose && args.verdict) throw new Error("--propose and --verdict are separate runs")
   if (args.mixed.length && !args.propose) throw new Error("--mixed goes with --propose")
+  if (args.shipped && (!args.propose || args.captions !== "csv" || args.audio))
+    throw new Error("--shipped goes with --propose, on the episode's own index.csv and index.mp3")
+  if (args.propose?.includes(":") && !args.shipped) throw new Error("A range starting at a word needs --shipped")
   if (args.notAd.length && args.verdict !== "none") throw new Error("--not-ad goes with --verdict none")
   if (args.appleOk.length && args.verdict !== "none") throw new Error("--apple-ok goes with --verdict none")
   if (args.verdict && (args.captions !== "csv" || args.audio))

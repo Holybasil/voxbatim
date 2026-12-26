@@ -123,14 +123,14 @@ export function retimeCaptions(
   return { sentences: retimed, offsets: rebased, moves, warnings }
 }
 
-const normalize = word =>
+export const normalize = (word: string) =>
   word
     .toLowerCase()
     .replace(/’/g, "'")
     .replace(/[^\p{L}\p{N}']+/gu, "")
 
 const appleTokens = words => words.map(w => ({ start: w.start, word: normalize(w.text) })).filter(w => w.word)
-const spokenWords = (text: string) => text.split(/\s+/).map(normalize).filter(Boolean)
+export const spokenWords = (text: string) => text.split(/\s+/).map(normalize).filter(Boolean)
 
 export function appleAgrees(text, newStart, words, { tolerance = 0.75, span = 3 } = {}) {
   const head = spokenWords(text).slice(0, span)

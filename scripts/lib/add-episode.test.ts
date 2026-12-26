@@ -4,6 +4,7 @@ import { describe, it } from "node:test"
 import {
   STEPS,
   adoptAdVerdict,
+  claudeMissingStep,
   commitBlockers,
   decodeProblems,
   heardStretch,
@@ -946,6 +947,56 @@ describe("readContext", () => {
 
   it("returns null when nothing is to be read", () => {
     assert.equal(readContext(rows, translations, []), null)
+  })
+  it("puts under each read line what Apple and the second whisper pass heard over it", () => {
+    const apple = [
+      { start: 29.2, end: 29.9, text: "before" },
+      { start: 29.8, end: 30.4, text: "This" },
+      { start: 31, end: 32, text: "was" },
+      { start: 38.4, end: 39.2, text: "28." },
+      { start: 38.9, end: 39.6, text: "after" },
+    ]
+    const md =
+      readContext(
+        rows,
+        translations,
+        [{ index: 3, start: 30, text: "four", reasons: ["translation-length"] }],
+        [
+          { label: "Apple", words: apple, none: "no Apple transcript" },
+          { label: "whisper's second pass", words: [{ start: 50, end: 51, text: "six" }], none: "no such transcript" },
+        ],
+      ) ?? ""
+    assert.match(md, /^Apple \(0:30–0:39\): “This was 28\.”$/m)
+    assert.match(md, /^whisper's second pass \(0:30–0:39\): no words here$/m)
+    assert.doesNotMatch(md, /before|after/)
+  })
+
+  it("says which transcript is missing instead of leaving it out", () => {
+    const md =
+      readContext(
+        rows,
+        translations,
+        [{ index: 3, start: 30, text: "four", reasons: ["fragment"] }],
+        [
+          { label: "Apple", words: null, none: "not the same delivery" },
+          { label: "whisper's second pass", words: null, none: "no such transcript" },
+        ],
+      ) ?? ""
+    assert.match(md, /^Apple: not the same delivery$/m)
+    assert.match(md, /^whisper's second pass: no such transcript$/m)
+  })
+})
+
+describe("claudeMissingStep", () => {
+  it("fails the step when the script could not find claude, so the run stops and a resume reruns it", () => {
+    const step = claudeMissingStep(3)
+    assert.equal(step?.status, "failed")
+    assert.match(step?.notes[0] ?? "", /claude not found/)
+  })
+
+  it("leaves every other exit to the step's own handling", () => {
+    assert.equal(claudeMissingStep(0), null)
+    assert.equal(claudeMissingStep(1), null)
   })
 })
 

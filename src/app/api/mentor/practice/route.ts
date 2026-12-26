@@ -15,7 +15,7 @@ import {
 } from "@/lib/mentor-session-db"
 import { streamResponse } from "@/lib/mentor-stream"
 import { gradePractice, isChoice, nextQuestion, parsePracticeRequest, publicQuestion } from "@/lib/practice-flow"
-import { failure, requireUser } from "@/lib/require-user"
+import { failure, requireUser, unavailable } from "@/lib/require-user"
 import { refuseNotSetUp } from "@/lib/set-up"
 
 export const runtime = "nodejs"
@@ -67,8 +67,7 @@ export const POST = async (request: Request) => {
       }
       await insertChat(sql, { userId, sessionId: input.sessionId, role: "user", body: { text: input.text } })
     } catch (error) {
-      console.error("mentor practice storage:", error)
-      return failure("storage unavailable", 503)
+      return unavailable("mentor practice storage", error)
     }
 
     return streamResponse(async send => {
@@ -136,7 +135,6 @@ export const POST = async (request: Request) => {
       }
     }
   } catch (error) {
-    console.error("mentor practice storage:", error)
-    return failure("storage unavailable", 503)
+    return unavailable("mentor practice storage", error)
   }
 }

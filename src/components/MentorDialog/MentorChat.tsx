@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useState } from "react"
 
 import { ThinkingDots } from "@/components/ui/thinking-dots"
 import type { MentorMessage, PlacedExpression } from "@/lib/sentence-analysis"
@@ -24,30 +24,31 @@ const MentorChat = ({
   draftFor: (expression: PlacedExpression) => UnitDraft | null
   controls?: CardControls
 }) => {
-  const end = useRef<HTMLDivElement | null>(null)
-  const seen = useRef(messages.length)
+  const [sent, setSent] = useState({ question: pendingQuestion, count: messages.length })
+  if (sent.question !== pendingQuestion) setSent({ question: pendingQuestion, count: messages.length })
+  const pending = pendingQuestion !== null && messages.length <= sent.count ? pendingQuestion : null
   const unanswered = messages.at(-1)?.role === "user" && pendingQuestion === null
-  const answering = pendingQuestion !== null && pendingAnswer !== ""
-
-  useEffect(() => {
-    if (pendingQuestion === null && messages.length === seen.current) return
-    seen.current = messages.length
-    end.current?.scrollIntoView({ block: "end", behavior: "smooth" })
-  }, [messages.length, pendingQuestion, answering])
+  const answering = pending !== null && pendingAnswer !== ""
+  const latestUser = pending === null ? messages.findLastIndex(message => message.role === "user") : -1
 
   return (
     <div className="flex flex-col gap-8">
-      {messages.map(message =>
+      {messages.map((message, index) =>
         message.role === "user" ? (
           <p
             key={message.id}
+            data-latest-question={index === latestUser || undefined}
             className="max-w-[85%] self-end rounded-card bg-fg/10 px-3 py-2 text-body whitespace-pre-line text-fg"
           >
             {message.content}
           </p>
         ) : (
           <div key={message.id} className="flex flex-col gap-2">
-            <p lang={LEARNER_LANGUAGE} className="text-body whitespace-pre-line text-fg-soft">
+            <p
+              lang={LEARNER_LANGUAGE}
+              data-latest-answer={(latestUser >= 0 && index === latestUser + 1) || undefined}
+              className="text-body whitespace-pre-line text-fg-soft"
+            >
               {message.content}
             </p>
             {message.expressions.length > 0 && (
@@ -66,14 +67,17 @@ const MentorChat = ({
           </div>
         ),
       )}
-      {pendingQuestion !== null && (
+      {pending !== null && (
         <>
-          <p className="max-w-[85%] self-end rounded-card bg-fg/10 px-3 py-2 text-body whitespace-pre-line text-fg">
-            {pendingQuestion}
+          <p
+            data-latest-question
+            className="max-w-[85%] self-end rounded-card bg-fg/10 px-3 py-2 text-body whitespace-pre-line text-fg"
+          >
+            {pending}
           </p>
           {answering ? (
             <div className="flex flex-col gap-2">
-              <p lang={LEARNER_LANGUAGE} className="text-body whitespace-pre-line text-fg-soft">
+              <p lang={LEARNER_LANGUAGE} data-latest-answer className="text-body whitespace-pre-line text-fg-soft">
                 {pendingAnswer}
               </p>
               <ThinkingDots label="The mentor is still writing"></ThinkingDots>
@@ -87,7 +91,6 @@ const MentorChat = ({
       {unanswered && !error && (
         <p className="text-meta text-fg-muted">This question has no saved answer. Ask it again to get one.</p>
       )}
-      <div ref={end}></div>
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import EpisodeRow from "@/components/EpisodeRow"
 import PageState from "@/components/PageState"
+import { useResumedReach } from "@/components/PausedState"
 import { useWarm } from "@/hooks/use-warm"
 import type { EpisodeListEntry } from "@/lib/channels"
 import { completionFor, newestFinishedFirst } from "@/lib/episode-completions"
@@ -23,7 +24,8 @@ const EpisodeBrowser = ({ episodes, show }: { episodes: EpisodeListEntry[]; show
   const { rows: completions, settled, reach } = useCompletions()
   const { removalError, remove } = useFinishedRemoval()
   const warm = useWarm()
-  const [pull, setPull] = useState<Reach | null>(null)
+  const [pulled, setPull] = useState<Reach | null>(null)
+  const pull = useResumedReach(pulled, reach)
   useEffect(() => {
     let live = true
     void pullCompletions().then(reach => {
@@ -70,7 +72,9 @@ const EpisodeBrowser = ({ episodes, show }: { episodes: EpisodeListEntry[]; show
       <div
         data-mentor-list="episodes"
         data-mentor-show={show}
-        data-mentor-state={empty && (pull === null || pull === "unreachable") ? "loading" : undefined}
+        data-mentor-state={
+          empty && (pull === null || pull === "unreachable" || pull === "paused") ? "loading" : undefined
+        }
       >
         <RemovalError message={removalError}></RemovalError>
         {empty ? (

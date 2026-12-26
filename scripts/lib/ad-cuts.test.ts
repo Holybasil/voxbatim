@@ -20,6 +20,7 @@ import {
   detectAdCuts,
   episodeWords,
   keepRanges,
+  keptPart,
   mergeEdgeCuts,
   planCuts,
   seamReport,
@@ -1147,9 +1148,10 @@ describe("cutTrimmed with joins, removing the whole lines between two sentences"
     ])
   })
 
-  it("removes word times of dropped and rewritten lines and moves a repeat said once more back to words", () => {
+  it("removes word times of dropped lines, keeps those of a rewritten line's part outside the cut, and moves a repeat said once more back to words", () => {
     assert.deepEqual(result.words!.words, {
       "Before the read.": [0, 300, 600],
+      "We shipped it last week.": [0, 1, 2, 3, 4],
       "Thank you.": [0, 200],
       "The end.": [0, 400],
     })
@@ -1224,7 +1226,11 @@ describe("cutTrimmed with joins, removing the whole lines between two sentences"
           cuts: [[9, 52.5]],
           priorCuts: [],
           joins: [
-            { cut: [9, 52.5], before: { line: 1, text: "We shipped it last week." }, after: { line: 4, text: "x" } },
+            {
+              cut: [9, 52.5],
+              before: { line: 1, text: "We shipped it last week." },
+              after: { line: 4, text: "So back to the story." },
+            },
           ],
         }),
       /line 2 .* starts inside the cut/,
@@ -1249,5 +1255,44 @@ describe("cutTrimmed with joins, removing the whole lines between two sentences"
         }),
       /line 6 .* ends inside the cut/,
     )
+  })
+
+  it("refuses a join whose sentence no longer reads as the plan says, rather than overwriting a correction", () => {
+    for (const [side, text] of [
+      ["before", "We shipped it last month."],
+      ["after", "So back to the stories."],
+      ["before", "We shipped it last weak."],
+      ["after", "shipped it last week."],
+    ] as const)
+      assert.throws(
+        () =>
+          cutTrimmed({
+            sentences,
+            words,
+            cuts: [[14.5, 52.5]],
+            priorCuts: [],
+            joins: [
+              {
+                cut: [14.5, 52.5],
+                before: { line: 1, text: side === "before" ? text : "We shipped it last week." },
+                after: { line: 4, text: side === "after" ? text : "So back to the story." },
+              },
+            ],
+          }),
+        new RegExp(`The sentence ${side}, line ${side === "before" ? 2 : 5} .* does not read «${text}»`),
+      )
+  })
+})
+
+describe("keptPart", () => {
+  it("names a part that is the whole line, or its start or end at a word boundary, and nothing else", () => {
+    const line = "It is scarier than ever. This season's sponsor is DX."
+    assert.equal(keptPart(line, line), "whole")
+    assert.equal(keptPart(line, "It is scarier than ever."), "before")
+    assert.equal(keptPart(line, "This season's sponsor is DX."), "after")
+    assert.equal(keptPart(line, "It is scar"), null)
+    assert.equal(keptPart(line, "season's sponsor is DX"), null)
+    assert.equal(keptPart(line, "It is scarier than ever. "), null)
+    assert.equal(keptPart(line, "It is scarier than never."), null)
   })
 })

@@ -297,6 +297,7 @@ Three sections whose rows the code has already chosen, in order, in <come_back_r
 - learned, right in practice: that they have it now, and what used to trip them only when <profile> says so. Fixed while shadowing: only <<zh|今天纠正过来了>><<!zh|that they corrected it today>>, never progress or mastery.
 - still unclear after shadowing: which sound is still unclear, or that the whole word is when no single sound stands out.
 \`title\` is "" except on a question or a line explained, where it is the phrase the row is about, at most ${TITLE_WORDS_MAX} words, copied from the line or the question.
+Rows in one section about the same phrase show as one row: question rows asking about one phrase, on one line or on several, all take that phrase as their title, and rows listed with the same “title” are the same phrase. The first of them covers every one of them in one sentence, restating each question and quoting exactly what each one wrote, and the later ones' \`zh\` is "".
 A section with rows has \`text_zh\`: at most two sentences, first what ties its rows together or how that part of the day went, then, when the day's facts or the profile back it, one thing to do (an English sentence to say, a way to remember the whole phrase, what to listen for). "" when it has no rows.
 ${NO_PHONETICS} Never give a pronunciation score, a percentage or a grade.
 ${PLAIN_WORDS}
@@ -791,7 +792,7 @@ const pickLine = name => item => {
   if (item.kind === "question")
     return `- ${item.id} · a question on ${quoted(item.line)} in 《${name(item.slug)}》: ${quoted(item.question)}`
   if (item.kind === "line") return `- ${item.id} · a line explained: ${quoted(item.line)} in 《${name(item.slug)}》`
-  const what = item.kind === "word" ? `word ${item.title}` : `${item.ref} “${item.title}”`
+  const what = item.kind === "word" ? `word “${item.title}”` : `${item.ref} “${item.title}”`
   const asked = item.questions?.length ? `; asked: ${item.questions.map(quoted).join(" ")}` : ""
   return `- ${item.id} · ${what} · ${item.sources.map(source => SOURCE_WORDS[source]).join(", ")}${asked}`
 }
@@ -876,6 +877,7 @@ const sourceLabel = sources =>
 export const checkDay = (answer, { picks }) => {
   const problems: string[] = []
   const sections: Record<string, { text: string | null; rows: DayRow[] } | null> = {}
+  const lost: string[] = []
   for (const [name, field] of Object.entries(DAY_SECTION_FIELDS)) {
     const raw = answer[field]
     const written = new Map()
@@ -885,27 +887,50 @@ export const checkDay = (answer, { picks }) => {
       else if (!written.has(id)) written.set(id, row)
     }
     const rows: DayRow[] = []
+    const kept = new Map<string, { id: string; at: number; sources: string[] }>()
+    const dropped = new Map<string, string>()
     for (const item of picks[name]) {
       const row = written.get(item.id)
       const zh = nonEmpty(row?.zh)
       const where = `${field} ${item.id}`
-      if (!zh || PHONETIC.test(zh)) {
-        problems.push(`${where}: ${zh ? "carries phonetic symbols" : "not written"}, dropped`)
-        continue
-      }
-      if (item.answer && !zh.includes(item.answer)) {
-        problems.push(`${where}: dropped (leaves out what was written, “${item.answer}”)`)
-        continue
-      }
-      const phrase = nonEmpty(row.title)?.split(/\s+/).length <= TITLE_WORDS_MAX ? nonEmpty(row.title) : ""
+      const phrase = nonEmpty(row?.title)?.split(/\s+/).length <= TITLE_WORDS_MAX ? nonEmpty(row?.title) : ""
       const within = [item.line, item.question].filter(Boolean).map(text => text.toLowerCase())
       const title =
         item.title ??
         (phrase && within.some(text => text.includes(phrase.toLowerCase())) ? phrase : (item.keyTitle ?? null))
-      if (!title) {
-        problems.push(`${where}: dropped (its title is not in the line or the question)`)
+      const earlier = title && kept.get(title.toLowerCase())
+      if (earlier) {
+        if (zh) problems.push(`${where}: dropped (same title as ${earlier.id})`)
+        if (item.answer && !rows[earlier.at].zh.includes(item.answer))
+          problems.push(`${where}: folded into ${earlier.id}, which leaves out what was written, “${item.answer}”`)
+        earlier.sources = [...new Set([...earlier.sources, ...item.sources])]
+        rows[earlier.at].label = sourceLabel(earlier.sources)
         continue
       }
+      const named = (title || phrase || "").toLowerCase()
+      const first = named && dropped.get(named)
+      if (first && !zh) {
+        problems.push(`${where}: folded into ${first}, which was dropped`)
+        if (!lost.includes(first)) lost.push(first)
+        continue
+      }
+      const drop = (problem: string) => {
+        problems.push(`${where}: ${problem}`)
+        if (named && !dropped.has(named)) dropped.set(named, item.id)
+      }
+      if (!zh || PHONETIC.test(zh)) {
+        drop(`${zh ? "carries phonetic symbols" : "not written"}, dropped`)
+        continue
+      }
+      if (item.answer && !zh.includes(item.answer)) {
+        drop(`dropped (leaves out what was written, “${item.answer}”)`)
+        continue
+      }
+      if (!title) {
+        drop("dropped (its title is not in the line or the question)")
+        continue
+      }
+      kept.set(title.toLowerCase(), { id: item.id, at: rows.length, sources: item.sources })
       rows.push({ ref: item.ref ?? title, title, label: sourceLabel(item.sources), zh })
     }
     const text = nonEmpty(raw?.text_zh)
@@ -941,7 +966,9 @@ export const checkDay = (answer, { picks }) => {
     failed,
     retryNote: failed
       ? "An earlier answer to this message had no row that holds and no next step. Write one row for each id in <come_back_rows>, <got_it_rows> and <remember_rows>: no phonetic symbols, what they wrote quoted exactly when there is an answer, a title copied from the line or the question. Fill next too."
-      : null,
+      : lost.length
+        ? `An earlier answer to this message lost ${lost.join(", ")}: each covered later rows on the same phrase, whose zh was "", and broke a rule itself, so the phrase showed nowhere. Answer again with every rule kept, above all on those rows: no phonetic symbols, what they wrote quoted exactly when there is an answer, a title copied from the line or the question.`
+        : null,
   }
 }
 

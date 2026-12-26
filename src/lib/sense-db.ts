@@ -23,7 +23,7 @@ const readPending = async (sql: Sql, userId: string, lemmaKeys: readonly string[
     [userId, lemmaKeys],
   )
 
-const readKnown = async (sql: Sql, userId: string, lemmaKey: string) => {
+export const readKnown = async (sql: Sql, userId: string, lemmaKey: string) => {
   const [units, cards] = await sql.transaction([
     sql.query(
       `select distinct on (sense_no) sense_no, sense_zh, sentence_text from units
@@ -45,11 +45,35 @@ const readKnown = async (sql: Sql, userId: string, lemmaKey: string) => {
   return { senses, top }
 }
 
-const settle = (sql: Sql, userId: string, id: string, senseNo: number) =>
+export const settledSense = (known: { senses: readonly { sense_no: number }[]; top: number }, senseNo: number) => {
+  const matched = known.senses.some(sense => sense.sense_no === senseNo)
+  if (senseNo !== 0 && !matched) throw new Error(`sense ${senseNo} is not one of the senses offered`)
+  return matched ? senseNo : known.top + 1
+}
+
+export const pickSense = async (
+  sql: Sql,
+  userId: string,
+  known: Awaited<ReturnType<typeof readKnown>>,
+  row: Record<string, unknown>,
+) => {
+  if (!(await chargeModelCall(sql, userId))) return null
+  const { value } = await judgeSense(
+    {
+      lemma: String(row.lemma_display ?? row.lemma_key),
+      senses: known.senses,
+      next: { sense_zh: String(row.sense_zh ?? ""), sentence: String(row.sentence_text) },
+    },
+    { sql, userId },
+  )
+  return settledSense(known, value.sense_no)
+}
+
+const settle = (sql: Sql, userId: string, id: string, lemmaKey: string, senseNo: number) =>
   sql.query(
-    `update units set sense_no = $3, sense_pending = false, sense_claimed_at = null, updated_at = now()
-     where user_id = $1 and id = $2 and sense_pending`,
-    [userId, id, senseNo],
+    `update units set sense_no = $4, sense_pending = false, sense_claimed_at = null, updated_at = now()
+     where user_id = $1 and id = $2 and lemma_key = $3 and sense_pending`,
+    [userId, id, lemmaKey, senseNo],
   )
 
 const CLAIM_SECONDS = 90
@@ -108,26 +132,17 @@ export const judgeSenses = async (
     try {
       const known = await readKnown(sql, userId, lemmaKey)
       if (known.senses.length === 0) {
-        await settle(sql, userId, id, known.top + 1)
+        await settle(sql, userId, id, lemmaKey, known.top + 1)
         outcome.judged++
         continue
       }
-      if (!(await chargeModelCall(sql, userId))) {
+      const senseNo = await pickSense(sql, userId, known, row)
+      if (senseNo === null) {
         outcome.fuse = true
         await release(sql, userId, id)
         break
       }
-      const { value } = await judgeSense(
-        {
-          lemma: String(row.lemma_display ?? lemmaKey),
-          senses: known.senses,
-          next: { sense_zh: String(row.sense_zh ?? ""), sentence: String(row.sentence_text) },
-        },
-        { sql, userId },
-      )
-      const matched = known.senses.some(sense => sense.sense_no === value.sense_no)
-      if (value.sense_no !== 0 && !matched) throw new Error(`sense ${value.sense_no} is not one of the senses offered`)
-      await settle(sql, userId, id, matched ? value.sense_no : known.top + 1)
+      await settle(sql, userId, id, lemmaKey, senseNo)
       outcome.judged++
     } catch (error) {
       console.error("sense judgement:", error)

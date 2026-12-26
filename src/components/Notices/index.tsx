@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation"
 import { useEffect } from "react"
 
 import { Button } from "@/components/ui/button"
+import { untilLabel, untilMs } from "@/lib/db-paused"
+import { Paused, probeDatabase } from "@/lib/pull"
 import { getQueryClient } from "@/lib/query-client"
 import { SIGN_IN_FAILURE_MESSAGES } from "@/lib/sign-in-failure"
 import { signInHref } from "@/lib/sign-in-href"
@@ -15,6 +17,7 @@ import { checkNetwork, markOffline, useNotices } from "@/stores/notices"
 const NOTICE =
   "flex flex-col items-start gap-2 rounded-card border border-fg/10 bg-panel py-3 pr-3 pl-4 text-meta text-fg-soft "
 const RECHECK_MS = 10_000
+const LONGEST_TIMEOUT_MS = 2 ** 31 - 1
 const SIGN_IN_NOTICE = "sign-in-failed"
 
 const recheck = () => {
@@ -66,14 +69,56 @@ const useNetworkWatch = (offline: boolean) => {
   }, [offline])
 }
 
+const refetchPaused = () =>
+  void getQueryClient().invalidateQueries({ predicate: query => query.state.error instanceof Paused })
+
+const usePausedWatch = (until: string | null) => {
+  useEffect(
+    () =>
+      useNotices.subscribe((state, before) => {
+        if (before.paused && !state.paused) refetchPaused()
+      }),
+    [],
+  )
+
+  useEffect(() => {
+    if (until === null) return
+    const back = untilMs(until)
+    let timer: number | undefined
+    const schedule = () => {
+      const wait = back - Date.now()
+      if (wait <= 0) return
+      timer = window.setTimeout(
+        () => {
+          if (Date.now() >= back) probeDatabase()
+          else schedule()
+        },
+        Math.min(wait, LONGEST_TIMEOUT_MS),
+      )
+    }
+    schedule()
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() >= back) probeDatabase()
+    }
+    window.addEventListener("visibilitychange", onVisible)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [until])
+}
+
 const Notices = () => {
   const offline = useNotices(state => state.offline)
+  const pausedUntil = useNotices(state => (state.paused ? state.pausedUntil : null))
+  const toastsBottom = useNotices(state => state.toastsBottom)
   const pathname = usePathname()
   const allBroken = useNotices(state => state.broken)
   const broken = allBroken.filter(piece => piece.pathname === pathname)
   const dismissBroken = useNotices(state => state.dismissBroken)
 
   useNetworkWatch(offline)
+  usePausedWatch(pausedUntil)
 
   useEffect(() => {
     const returned = takeSignInReturn()
@@ -95,13 +140,29 @@ const Notices = () => {
     useNotices.getState().keepBrokenOn(pathname)
   }, [pathname])
 
-  if (!offline && broken.length === 0) return null
+  const paused = pausedUntil !== null && !offline
+
+  if (!offline && !paused && broken.length === 0) return null
 
   return (
-    <div className="pointer-events-none fixed top-16 right-4 z-toast flex w-[min(18.75rem,calc(100vw-2rem))] flex-col gap-2 mentor-anim:transition-[right] mentor-anim:duration-450 mentor-anim:ease-drawer md:mentor-open:right-112 wide:mentor-open:right-[calc(var(--mentor-w)+--spacing(4))]">
+    <div
+      style={{
+        translate:
+          toastsBottom > 0
+            ? `0 max(0px, calc(${toastsBottom}px + var(--spacing) * 2 - var(--spacing) * 16))`
+            : undefined,
+      }}
+      className="pointer-events-none fixed top-16 right-4 z-toast flex w-[min(18.75rem,calc(100vw-2rem))] flex-col gap-2 transition-[translate] duration-300 ease-drawer motion-reduce:transition-none mentor-anim:transition-[right,translate] mentor-anim:duration-450 md:mentor-open:right-112 wide:mentor-open:right-[calc(var(--mentor-w)+--spacing(4))]"
+    >
       {offline && (
         <p role="status" className={`${NOTICE} pointer-events-auto`}>
           You’re offline. Check your network.
+        </p>
+      )}
+      {paused && (
+        <p role="status" className={`${NOTICE} pointer-events-auto`}>
+          This month’s database limit is used up. Until {untilLabel(pausedUntil)}, you can only listen and read captions
+          and translations. Nothing you saved is lost.
         </p>
       )}
       {broken.map(piece => (

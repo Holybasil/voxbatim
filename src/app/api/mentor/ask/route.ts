@@ -1,7 +1,7 @@
 import { bareExpression, expressionFor, sourcesOf } from "@/lib/card-source"
 import { db } from "@/lib/db"
 import { loadEpisodeNames } from "@/lib/episode-names"
-import { relatedRecords } from "@/lib/learner-context"
+import { basedOnLabels, relatedRecords } from "@/lib/learner-context"
 import {
   HISTORY_TURNS,
   chargeModelCall,
@@ -15,13 +15,14 @@ import {
 import { askMentor } from "@/lib/mentor-model"
 import { streamResponse } from "@/lib/mentor-stream"
 import { utcDay } from "@/lib/model-fuse"
-import { requireUser } from "@/lib/require-user"
+import { requireUser, storageFailure, unavailable } from "@/lib/require-user"
 import {
   type Analysis,
   type Expression,
   type MentorMessage,
   parseAskRequest,
   placeExpressions,
+  plannedMismatch,
 } from "@/lib/sentence-analysis"
 import { refuseNotSetUp } from "@/lib/set-up"
 
@@ -84,8 +85,7 @@ export const POST = async (request: Request) => {
     question = await insertMessage(sql, ref, { role: "user", content: input.question, body: null })
   } catch (error) {
     if (charged) await refundModelCall(sql, auth.userId, day).catch(() => {})
-    console.error("mentor ask storage:", error)
-    return failure("storage unavailable", 503)
+    return unavailable("mentor ask storage", error)
   }
 
   return streamResponse(async send => {
@@ -115,19 +115,26 @@ export const POST = async (request: Request) => {
       return
     }
 
+    const mismatch = plannedMismatch(reply.value.entries_to_give, reply.value.expressions, input.sentenceText)
+    if (mismatch)
+      console.error("ask: entries_to_give and expressions differ", {
+        entriesToGive: reply.value.entries_to_give,
+        expressions: reply.value.expressions.map(expression => expression.surface),
+        ...mismatch,
+      })
+
     try {
       const answer = await insertMessage(sql, ref, {
         role: "assistant",
         content: reply.value.answer_zh,
         body: {
           expressions: reply.value.expressions,
-          basedOn: [...new Set(reply.value.based_on.flatMap(id => related.labels.get(id) ?? []))].slice(0, 4),
+          basedOn: basedOnLabels(reply.value.based_on, related.labels),
         },
       })
       send({ type: "done", payload: { messages: [question, answer] } })
     } catch (error) {
-      console.error("mentor ask storage:", error)
-      send({ type: "error", failure: "storage", question })
+      send({ type: "error", ...(await storageFailure("mentor ask storage", error)), question })
     }
   })
 }

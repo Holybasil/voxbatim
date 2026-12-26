@@ -21,7 +21,6 @@ export const CHAT_SYSTEM = promptText(contract.chat.system)
 export const CHAT_SCHEMA: JsonSchema = contract.chat.schema
 
 export const MAX_PANEL_MESSAGE_LENGTH = 1000
-export const MAX_BASED_ON = 4
 
 export interface PracticeReply {
   out_of_scope: boolean
@@ -114,9 +113,6 @@ export const chatMessage = (input: {
   ].join("\n")
 
 export const reviewOnPage = <T>(place: Place, review: T | null) => (place.kind === "review" ? review : null)
-
-export const basedOnLabels = (ids: readonly string[], labels: ReadonlyMap<string, string>) =>
-  [...new Set(ids.flatMap(id => (labels.has(id) ? [labels.get(id)!] : [])))].slice(0, MAX_BASED_ON)
 
 const parsePanelText = (value: unknown) => {
   if (typeof value !== "string") return null

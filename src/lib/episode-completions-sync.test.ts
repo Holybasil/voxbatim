@@ -37,6 +37,20 @@ describe("pullCompletions", () => {
     expect(completionForSlug(ROW.slug)).toBeUndefined()
   })
 
+  it("tells a paused database apart from an unreachable server", async () => {
+    const asked = vi
+      .fn()
+      .mockImplementationOnce(async () =>
+        responds({ error: "paused", until: "2027-01-01" }, { ok: false, status: 503 }),
+      )
+      .mockImplementationOnce(async () => responds({ error: "storage unavailable" }, { ok: false, status: 503 }))
+    vi.stubGlobal("fetch", asked)
+    const { pullCompletions } = await freshSync()
+
+    expect(await pullCompletions()).toBe("paused")
+    expect(await pullCompletions()).toBe("unreachable")
+  })
+
   it("drops a row the server sent that is not a completion", async () => {
     vi.stubGlobal(
       "fetch",

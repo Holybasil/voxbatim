@@ -45,7 +45,7 @@ const fold = (text: string) => Array.from(text, foldChar).join("")
 export const isWordChar = (char: string | undefined) => char !== undefined && /[\p{L}\p{N}']/u.test(char)
 
 export const locateSpan = (surface: string, sentence: string): string | null => {
-  const wanted = fold(normalizeSelectedText(surface))
+  const wanted = surfaceKey(surface)
   if (wanted === "") return null
   const chars = Array.from(sentence)
   const haystack = chars.map(foldChar).join("")
@@ -128,6 +128,30 @@ export const spanOf = (expression: { surface: string; forms: readonly string[] }
     if (found) return found
   }
   return null
+}
+
+export const placeExpressions = <T extends { surface: string; forms: readonly string[] }>(
+  expressions: readonly T[],
+  sentence: string,
+): (T & { span: string })[] =>
+  expressions.flatMap(expression => {
+    const span = spanOf(expression, sentence)
+    return span === null ? [] : [{ ...expression, span }]
+  })
+
+const surfaceKey = (surface: string) => fold(normalizeSelectedText(surface))
+
+export const plannedMismatch = (
+  planned: readonly string[],
+  expressions: readonly { surface: string; forms: readonly string[] }[],
+  sentence: string,
+): { notGiven: string[]; unplanned: string[] } | null => {
+  const placed = placeExpressions(expressions, sentence)
+  const plannedKeys = new Set(planned.map(surfaceKey))
+  const placedKeys = new Set(placed.map(card => surfaceKey(card.surface)))
+  const notGiven = planned.filter(surface => !placedKeys.has(surfaceKey(surface)))
+  const unplanned = placed.map(card => card.surface).filter(surface => !plannedKeys.has(surfaceKey(surface)))
+  return notGiven.length === 0 && unplanned.length === 0 ? null : { notGiven, unplanned }
 }
 
 export const analyzeMessage = (input: {

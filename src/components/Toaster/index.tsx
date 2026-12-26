@@ -3,7 +3,10 @@
 import { Toast } from "@base-ui/react/toast"
 import { X } from "lucide-react"
 
+import { useEffect, useState } from "react"
+
 import { Button } from "@/components/ui/button"
+import { useNotices } from "@/stores/notices"
 
 /**
  * Renders whatever has been queued through Toast.useToastManager.
@@ -17,10 +20,26 @@ import { Button } from "@/components/ui/button"
  */
 const Toaster = () => {
   const { toasts } = Toast.useToastManager()
+  const [viewport, setViewport] = useState<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!viewport) return
+    const { setToastsBottom } = useNotices.getState()
+    const observer = new ResizeObserver(() => {
+      const rect = viewport.getBoundingClientRect()
+      setToastsBottom(rect.height > 0 ? rect.bottom : 0)
+    })
+    observer.observe(viewport)
+    return () => {
+      observer.disconnect()
+      setToastsBottom(0)
+    }
+  }, [viewport])
 
   return (
     <Toast.Portal>
       <Toast.Viewport
+        ref={setViewport}
         data-toaster=""
         className="fixed top-[max(1rem,env(safe-area-inset-top))] right-4 z-toast flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 mentor-anim:transition-[right,width] mentor-anim:duration-450 mentor-anim:ease-drawer md:mentor-open:right-112 md:mentor-open:w-[min(24rem,calc(100vw-29rem))] wide:mentor-open:right-[calc(var(--mentor-w)+--spacing(4))]"
       >

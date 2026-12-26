@@ -1,6 +1,7 @@
 import { db } from "@/lib/db"
+import { isPausedError } from "@/lib/db-paused"
 import { parseEndpoint, sendConfirmation } from "@/lib/push-db"
-import { PRIVATE, failure, requireUser } from "@/lib/require-user"
+import { PRIVATE, failure, requireUser, unavailable } from "@/lib/require-user"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -17,6 +18,7 @@ export const POST = async (request: Request) => {
     if (outcome === "sent") return Response.json({ ok: true }, { headers: PRIVATE })
     return failure(outcome === "gone" ? "subscription gone" : "no subscription", 409)
   } catch (error) {
+    if (isPausedError(error)) return unavailable("push confirm", error)
     console.error("push confirm:", error)
     return failure("push unavailable", 502)
   }

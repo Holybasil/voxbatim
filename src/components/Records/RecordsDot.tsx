@@ -1,19 +1,34 @@
 "use client"
 
+import { useQuery } from "@tanstack/react-query"
+
 import { NoticeBoundary } from "@/components/Boundary"
 import NavDot from "@/components/SiteNav/NavDot"
 import { useMe } from "@/hooks/use-me"
 import { crashSwitch } from "@/lib/crash-switch"
-import { useBubble } from "@/lib/mentor-panel-sync"
+import { bubbleOptions } from "@/lib/mentor-panel-sync"
+import { answerUnseen } from "@/lib/records-grid"
 
 import { unseenCount } from "../../../shared/unseen.ts"
 
-export const useRecordsUnseen = () => {
+const useLatestAnswer = (refetchOnMount: boolean) => {
   const me = useMe()
   const signedIn = me.status === "signed-in"
-  const bubble = useBubble(signedIn)
-  const answer = bubble.data?.reach === "ok" ? bubble.data.data : null
-  return signedIn && answer !== null && unseenCount(answer) > 0
+  const bubble = useQuery({ ...bubbleOptions(signedIn), refetchOnMount })
+  return signedIn && bubble.data?.reach === "ok" ? bubble.data.data : null
+}
+
+export const useRecordsUnseen = () => {
+  const answer = useLatestAnswer(true)
+  return answer !== null && unseenCount(answer) > 0
+}
+
+export const useUnseenRecord = (today: string) => {
+  const answer = useLatestAnswer(false)
+  return {
+    opens: answer && answerUnseen(answer, today, true),
+    unseen: answer && answerUnseen(answer, today),
+  }
 }
 
 const Entry = ({ className, here }: { className: string; here: boolean }) => {

@@ -4,9 +4,11 @@ import { Toast } from "@base-ui/react/toast"
 
 import { createContext, useContext, useMemo } from "react"
 
+import { pausedRefusal, pausedUntilOfError } from "@/lib/db-paused"
 import { signInHref } from "@/lib/sign-in-href"
-import { type Unit, type UnitDraft, draftKey, unitKey } from "@/lib/units-store"
+import { type UnitDraft, draftKey, unitKey } from "@/lib/units-store"
 import {
+  type SourceChange,
   authStateOf,
   isSavePending,
   isUpdatePending,
@@ -16,6 +18,7 @@ import {
   useUnits,
   useUpdateSource,
 } from "@/lib/units-sync"
+import { refusingUntil } from "@/stores/notices"
 import { labelExcerpt } from "@/utils"
 
 /**
@@ -74,19 +77,28 @@ export const useSaveExpression = (signInTo?: string) => {
 
   const isSaved = (draft: UnitDraft) => savedUnitFor(draft) !== undefined
 
+  const reportPaused = (verb: "save" | "remove", excerpt: string, until: string | null) =>
+    void toast.add({ description: pausedRefusal(verb, excerpt, until), priority: "high", timeout: 6000 })
+
   /**
    * Remove one, and say so when the server did not hear about it.
    *
    * The row comes back on failure; the toast says why.
    */
-  const removeAndReport = (unit: NonNullable<ReturnType<typeof savedUnitFor>>, excerpt: string) =>
+
+  const removeAndReport = (unit: NonNullable<ReturnType<typeof savedUnitFor>>, excerpt: string) => {
+    const paused = refusingUntil()
+    if (paused) return reportPaused("remove", excerpt, paused)
     void remove.mutateAsync(unit).catch((error: unknown) => {
-      if (reachOfError(error) === "signed-out") return askToSignIn()
+      const reach = reachOfError(error)
+      if (reach === "signed-out") return askToSignIn()
+      if (reach === "paused") return reportPaused("remove", excerpt, pausedUntilOfError(error))
       toast.add({
         description: `Couldn’t remove “${excerpt}”. The server wasn’t reachable.`,
         timeout: 6000,
       })
     })
+  }
 
   /**
    * Save it, or remove it if it is already there.
@@ -105,6 +117,8 @@ export const useSaveExpression = (signInTo?: string) => {
 
     // Known signed out: refuse before asking, so the control never flips to Saved and back.
     if (authState === "signed-out") return askToSignIn()
+    const paused = refusingUntil()
+    if (paused) return reportPaused("save", excerpt, paused)
 
     void save.mutateAsync(draft).catch((error: unknown) => reportSaveFailure(error, excerpt))
   }
@@ -114,7 +128,9 @@ export const useSaveExpression = (signInTo?: string) => {
    * a unit has — so this says so plainly rather than implying a copy is waiting somewhere.
    */
   const reportSaveFailure = (error: unknown, excerpt: string) => {
-    if (reachOfError(error) === "signed-out") return askToSignIn()
+    const reach = reachOfError(error)
+    if (reach === "signed-out") return askToSignIn()
+    if (reach === "paused") return reportPaused("save", excerpt, pausedUntilOfError(error))
     toast.add({
       description: `Couldn’t save “${excerpt}”. The server wasn’t reachable.`,
       priority: "high",
@@ -128,6 +144,11 @@ export const useSaveExpression = (signInTo?: string) => {
       askToSignIn()
       return null
     }
+    const paused = refusingUntil()
+    if (paused) {
+      reportPaused("save", labelExcerpt(label), paused)
+      return null
+    }
     return save.mutateAsync(draft).then(
       () => true,
       (error: unknown) => {
@@ -137,9 +158,9 @@ export const useSaveExpression = (signInTo?: string) => {
     )
   }
 
-  const updateCard = (draft: UnitDraft, unit: Unit, source: string, senseZh: string) => {
-    if (isSavePending(draft) || isUpdatePending(unit.id, source)) return null
-    return update.mutateAsync({ unit, source, senseZh }).then(
+  const updateCard = (draft: UnitDraft, change: SourceChange) => {
+    if (isSavePending(draft) || isUpdatePending(change.unit.id, change.source)) return null
+    return update.mutateAsync(change).then(
       () => true,
       (error: unknown) => {
         if (reachOfError(error) === "signed-out") askToSignIn()

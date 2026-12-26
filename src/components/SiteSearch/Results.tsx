@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation"
 
 import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef } from "react"
 
+import { usePausedLine } from "@/components/PausedState"
 import { Button } from "@/components/ui/button"
 import { DRAG_SCROLLS } from "@/hooks/use-hold-page-drag"
 import type { Channel, EpisodeListEntry } from "@/lib/channels"
@@ -121,6 +122,7 @@ const Results = ({
   const term = query.trim()
   const byMeaning = isMeaningQuery(term)
   const view = useSearchView(term)
+  const pausedLine = usePausedLine("your collection can’t be shown")
   const library = useMemo(() => libraryOf(list, allChannels), [list, allChannels])
   const expressionIndex = useMemo(() => buildExpressionIndex([...units.rows]), [units.rows])
   const { channels } = useMemo(() => searchLibrary(library, query), [library, query])
@@ -152,6 +154,8 @@ const Results = ({
           Sign in
         </Button>
       </Note>
+    ) : units.reach === "paused" ? (
+      <Note>{pausedLine}</Note>
     ) : units.reach === "unreachable" ? (
       <Note>
         Couldn’t load your collection.

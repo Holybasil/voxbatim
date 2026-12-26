@@ -9,11 +9,13 @@ import CountdownMenu from "@/components/CountdownMenu"
 import EpisodeRow from "@/components/EpisodeRow"
 import FinishedDate from "@/components/FinishedDate"
 import PageState from "@/components/PageState"
+import PausedState from "@/components/PausedState"
 import { Button } from "@/components/ui/button"
 import { MoreDots } from "@/components/ui/more-dots"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useWarm } from "@/hooks/use-warm"
 import type { EpisodeListEntry } from "@/lib/channels"
+import { pausedRefusal, pausedUntilOfError } from "@/lib/db-paused"
 import { useUnmarkFinished } from "@/lib/episode-completions-sync"
 import { type Reach, reachOf } from "@/lib/pull"
 import { signInHref } from "@/lib/sign-in-href"
@@ -47,17 +49,17 @@ export const FinishedEmpty = ({ pull, onRetry }: { pull: Reach | null; onRetry: 
   const warm = useWarm()
   if (pull === null) return <FinishedSkeleton></FinishedSkeleton>
 
+  if (pull === "paused") return <PausedState what="what you’ve finished can’t be shown" sub={false}></PausedState>
+
   if (pull === "unreachable") {
     return (
-      <div className="max-w-prose">
-        <p role="alert" className="text-meta text-fg-muted">
-          Couldn&rsquo;t reach the server, so this list can&rsquo;t show what you&rsquo;ve finished. Nothing is lost. It
-          lives in the database, not in this browser.
-        </p>
-        <Button className="mt-4" onClick={onRetry}>
-          Try again
-        </Button>
-      </div>
+      <PageState
+        voice={warm.voice}
+        line="Couldn’t reach the server, so this list can’t show what you’ve finished."
+        sub="Nothing is lost. It lives in the database, not in this browser."
+      >
+        <Button onClick={onRetry}>Try again</Button>
+      </PageState>
     )
   }
 
@@ -106,7 +108,9 @@ export const useFinishedRemoval = () => {
       setRemovalError(
         reach === "signed-out"
           ? `Couldn’t unmark “${name}”. This browser is signed out.`
-          : `Couldn’t unmark “${name}”. The server wasn’t reachable.`,
+          : reach === "paused"
+            ? pausedRefusal("unmark", name, pausedUntilOfError(error))
+            : `Couldn’t unmark “${name}”. The server wasn’t reachable.`,
       )
     })
   }

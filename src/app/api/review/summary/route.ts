@@ -2,7 +2,7 @@ import { db } from "@/lib/db"
 import { chargeModelCall } from "@/lib/mentor-db"
 import { summarizeSession } from "@/lib/mentor-model"
 import { streamResponse } from "@/lib/mentor-stream"
-import { failure, requireUser } from "@/lib/require-user"
+import { failure, requireUser, storageFailure, unavailable } from "@/lib/require-user"
 import type { SummaryAnswer } from "@/lib/review-api"
 import { claimSummary, failSummary, finishSummary, readSessionAttempts, readSummary } from "@/lib/review-db"
 import { type Summary, parseSummaryRequest } from "@/lib/review-grade"
@@ -42,8 +42,7 @@ export const POST = async (request: Request) => {
       return failure("fuse", 429)
     }
   } catch (error) {
-    console.error("review summary storage:", error)
-    return failure("storage unavailable", 503)
+    return unavailable("review summary storage", error)
   }
 
   return streamResponse(async send => {
@@ -62,8 +61,7 @@ export const POST = async (request: Request) => {
       await finishSummary(sql, auth.userId, input.sessionId, result.value)
       send({ type: "done", payload: { status: "done", summary: result.value } satisfies SummaryAnswer })
     } catch (error) {
-      console.error("review summary storage:", error)
-      send({ type: "error", failure: "storage" })
+      send({ type: "error", ...(await storageFailure("review summary storage", error)) })
     }
   })
 }

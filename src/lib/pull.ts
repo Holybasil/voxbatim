@@ -8,11 +8,13 @@ import {
 } from "@tanstack/react-query"
 
 import { useHydrated } from "@/hooks/use-hydrated"
+import { markPaused, markReachable } from "@/stores/notices"
 
+import { pausedUntilOf, pausedUntilOfError } from "./db-paused"
 import { ME_KEY } from "./me"
 import { VISIT_START, getQueryClient } from "./query-client"
 
-export type Reach = "ok" | "signed-out" | "unreachable"
+export type Reach = "ok" | "signed-out" | "paused" | "unreachable"
 
 export interface Pull<Row> {
   reach: "ok" | "signed-out"
@@ -32,8 +34,17 @@ export class Unreachable extends Error {
   }
 }
 
+export class Paused extends Error {
+  readonly until: string
+
+  constructor(until: string) {
+    super("paused")
+    this.until = until
+  }
+}
+
 export const reachOf = (error: unknown): Exclude<Reach, "ok"> =>
-  error instanceof SignedOut ? "signed-out" : "unreachable"
+  error instanceof SignedOut ? "signed-out" : pausedUntilOfError(error) ? "paused" : "unreachable"
 
 export const rowsIn = <Row>(value: unknown, field: string, guard: (row: unknown) => row is Row): Row[] => {
   if (typeof value !== "object" || value === null) return []
@@ -60,13 +71,27 @@ export const request = async (endpoint: string, init?: RequestInit): Promise<unk
     recheckSession()
     throw new SignedOut()
   }
+  if (response.status === 503) {
+    const until = pausedUntilOf(await response.json().catch(() => null))
+    if (until) {
+      markPaused(until)
+      throw new Paused(until)
+    }
+  }
   if (!response.ok) throw new Unreachable()
+  let body: unknown
   try {
-    return await response.json()
+    body = await response.json()
   } catch {
     throw new Unreachable()
   }
+  markReachable()
+  return body
 }
+
+const PROBE_ENDPOINT = "/api/completions"
+
+export const probeDatabase = () => void request(PROBE_ENDPOINT).catch(() => {})
 
 export const json = (method: string, body: unknown): RequestInit => ({
   method,
@@ -109,7 +134,7 @@ export const viewOf = <Row>(state: PullState<Row> | undefined): PullView<Row> =>
   const errorAt = state?.error ? state.errorUpdatedAt : 0
   const reach: Reach | null =
     errorAt >= VISIT_START && errorAt >= dataAt
-      ? "unreachable"
+      ? reachOf(state?.error)
       : data !== undefined && dataAt >= VISIT_START
         ? data.reach
         : null

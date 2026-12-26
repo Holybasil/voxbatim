@@ -831,10 +831,10 @@ const planDays = async (
       try {
         checked = checkDay(await ask(`day ${day}`, message), { picks })
         problems.push(...checked.problems)
-        if (checked.failed) {
+        if (checked.retryNote) {
           const retry = checkDay(await ask(`day ${day} (retry)`, `${message}\n\n${checked.retryNote}`), { picks })
           problems.push(...retry.problems.map(problem => `retry: ${problem}`))
-          checked = retry
+          if (checked.failed || !retry.failed) checked = retry
         }
       } catch (error) {
         problems.push(`model call failed: ${error instanceof Error ? error.message : String(error)}`)

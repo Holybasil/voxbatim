@@ -11,8 +11,9 @@
  */
 import { after } from "next/server"
 
-import { senseOf, sourceExpression } from "@/lib/card-source"
+import { revisionLemma, senseOf, sourceExpression } from "@/lib/card-source"
 import { UNIT_COLUMNS, db, toUnit } from "@/lib/db"
+import { joinMovedSense, moveLemma } from "@/lib/lemma-move-db"
 import { readSourceBody, updateContentSource } from "@/lib/mentor-db"
 import { requireUser, unavailable } from "@/lib/require-user"
 import { judgeSenses, lockLemma } from "@/lib/sense-db"
@@ -196,12 +197,35 @@ export const PATCH = async (request: Request) => {
   try {
     const sql = db()
     const found = await readSourceBody(sql, auth.userId, input.id, input.source)
-    if (!found || !found.hasLemma) return Response.json({ error: "not found" }, { status: 404 })
+    if (!found || found.lemmaKey === "") return Response.json({ error: "not found" }, { status: 404 })
     const expression = sourceExpression(found.selectedText, found.sentenceText, found.expressions)
     if (!expression) return Response.json({ error: "not found" }, { status: 404 })
+    const lemma = revisionLemma(found, expression)
+    if (lemma.lemmaKey !== found.lemmaKey) {
+      const moved = await moveLemma(sql, {
+        userId: auth.userId,
+        unitId: input.id,
+        fromKey: found.lemmaKey,
+        toKey: lemma.lemmaKey,
+        toDisplay: lemma.lemmaDisplay,
+        source: input.source,
+        senseZh: senseOf(expression),
+      })
+      if (!moved) return Response.json({ error: "unit changed" }, { status: 409 })
+      if (isSetUp("mentor") && moved.mode === "apart") {
+        after(() => joinMovedSense(sql, auth.userId, input.id).catch(error => console.error("sense judgement:", error)))
+      }
+      if (isSetUp("mentor") && moved.mode === "leave" && moved.unit.sensePending) {
+        after(() =>
+          judgeSenses(sql, auth.userId, [lemma.lemmaKey]).catch(error => console.error("sense judgement:", error)),
+        )
+      }
+      return Response.json({ units: [moved.unit] })
+    }
     const unit = await updateContentSource(sql, auth.userId, input.id, {
       source: input.source,
       senseZh: senseOf(expression),
+      lemmaDisplay: lemma.lemmaDisplay,
     })
     if (!unit) return Response.json({ error: "not found" }, { status: 404 })
     return Response.json({ units: [unit] })

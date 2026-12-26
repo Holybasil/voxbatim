@@ -19,7 +19,7 @@ import { dirname, join } from "node:path"
 import { shiftSeconds } from "./lib/ad-cuts.ts"
 import { PAUSE_LEVELS, measureWindow } from "./lib/ad-seams.ts"
 import { TRANSCRIPT_FILE, deliveryProblem, parseTtml } from "./lib/apple-transcript.ts"
-import { NO_TOKENS, addTokens, formatTokens, runClaude } from "./lib/claude-cli.ts"
+import { NO_TOKENS, addTokens, exitUnlessClaude, formatTokens, runClaude } from "./lib/claude-cli.ts"
 import { readCsv } from "./lib/csv.ts"
 import {
   type MoveSeam,
@@ -54,6 +54,7 @@ const outIndex = args.indexOf("--out")
 if (!slug) die("Usage: node scripts/sponsors.ts <slug> [--json] [--out <file>] [--replan]")
 const out = outIndex === -1 ? join("routine/runs", slug, SPONSORS_FILE) : args[outIndex + 1]
 if (!out) die("--out needs a path")
+if (!replan) exitUnlessClaude()
 
 const dir = join(OUT_ROOT, slug)
 const meta = JSON.parse(readFileSync(join(dir, "index.json"), "utf-8"))

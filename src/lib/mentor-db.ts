@@ -6,6 +6,7 @@ import {
   type ContextProfile,
   type ContextUnit,
   parseConsulted,
+  passedOverFrom,
 } from "./learner-context"
 import { liveTiers } from "./mentor-overview"
 import { PROMPT_VERSION } from "./mentor-prompts"
@@ -221,7 +222,7 @@ export const readSavedForSentence = async (sql: Sql, ref: SentenceRef) => {
 
 export const readSourceBody = async (sql: Sql, userId: string, unitId: string, source: string) => {
   const rows = await sql.query(
-    `select u.selected_text, u.sentence_text, u.lemma_key,
+    `select u.selected_text, u.sentence_text, u.lemma_key, u.lemma_display,
        case when $3 = '' then
          (select a.body from sentence_analyses a
           where a.user_id = u.user_id and a.slug = u.slug and a.sentence_text = u.sentence_text and a.status = 'done')
@@ -240,7 +241,8 @@ export const readSourceBody = async (sql: Sql, userId: string, unitId: string, s
   return {
     selectedText: String(row.selected_text),
     sentenceText: String(row.sentence_text),
-    hasLemma: typeof row.lemma_key === "string" && row.lemma_key !== "",
+    lemmaKey: typeof row.lemma_key === "string" ? row.lemma_key : "",
+    lemmaDisplay: typeof row.lemma_display === "string" ? row.lemma_display : "",
     expressions: isExpressionList(expressions) ? expressions : [],
   }
 }
@@ -249,13 +251,14 @@ export const updateContentSource = async (
   sql: Sql,
   userId: string,
   unitId: string,
-  update: { source: string; senseZh: string },
+  update: { source: string; senseZh: string; lemmaDisplay: string },
 ) => {
   const rows = await sql.query(
-    `update units set content_source = $3, content_updated_at = now(), sense_zh = $4, updated_at = now()
+    `update units set content_source = $3, content_updated_at = now(), sense_zh = $4, lemma_display = $5,
+       updated_at = now()
      where user_id = $1 and id = $2 and deleted_at is null
      returning ${UNIT_COLUMNS}`,
-    [userId, unitId, update.source, update.senseZh],
+    [userId, unitId, update.source, update.senseZh, update.lemmaDisplay],
   )
   return rows[0] ? toUnit(rows[0]) : null
 }
@@ -266,6 +269,28 @@ export interface LearnerInputs {
   profile: ContextProfile[]
   links: ContextLink[]
   goal: string | null
+}
+
+export const readPassedOver = async (sql: Sql, userId: string) => {
+  const [shown, saved] = await sql.transaction(
+    [
+      sql.query(
+        `select array(select e->>'lemma' from jsonb_array_elements(body->'expressions') e) as lemmas
+         from sentence_analyses
+         where user_id = $1 and status = 'done' and jsonb_typeof(body->'expressions') = 'array'`,
+        [userId],
+      ),
+      sql.query(
+        "select distinct lemma_key from units where user_id = $1 and deleted_at is null and lemma_key is not null",
+        [userId],
+      ),
+    ],
+    READ_ONLY,
+  )
+  return passedOverFrom(
+    shown.map(row => (Array.isArray(row.lemmas) ? row.lemmas.map(lemma => String(lemma ?? "")) : [])),
+    new Set(saved.map(row => String(row.lemma_key))),
+  )
 }
 
 export const readLearnerInputs = async (sql: Sql, userId: string): Promise<LearnerInputs> => {

@@ -1,5 +1,5 @@
 import { db } from "@/lib/db"
-import { PRIVATE, requireUser } from "@/lib/require-user"
+import { PRIVATE, requireUser, unavailable } from "@/lib/require-user"
 import { readDay } from "@/lib/review-db"
 import { parseSummaryRequest } from "@/lib/review-grade"
 
@@ -16,7 +16,6 @@ export const POST = async (request: Request) => {
   try {
     return Response.json(await readDay(db(), auth.userId, input.sessionId), { headers: PRIVATE })
   } catch (error) {
-    console.error("review day:", error)
-    return Response.json({ error: "storage unavailable" }, { status: 503 })
+    return unavailable("review day", error)
   }
 }

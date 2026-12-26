@@ -7,6 +7,7 @@ import {
   formatListened,
   isListeningTotal,
   listenedMinutes,
+  listenedMinutesLabel,
   listenedText,
   meteredSeconds,
   refundMeter,
@@ -16,9 +17,21 @@ import {
 } from "./listening"
 
 describe("listenedMinutes", () => {
-  it("never claims more than was listened", () => {
-    expect(listenedMinutes(59)).toBe(0)
-    expect(listenedMinutes(119)).toBe(1)
+  it("rounds to the nearest minute", () => {
+    expect(listenedMinutes(29)).toBe(0)
+    expect(listenedMinutes(30)).toBe(1)
+    expect(listenedMinutes(103)).toBe(2)
+    expect(listenedMinutes(344)).toBe(6)
+  })
+})
+
+describe("listenedMinutesLabel", () => {
+  it("shows under a minute as <1 and nothing as 0", () => {
+    expect(listenedMinutesLabel(0)).toBe("0")
+    expect(listenedMinutesLabel(12)).toBe("<1")
+    expect(listenedMinutesLabel(29)).toBe("<1")
+    expect(listenedMinutesLabel(30)).toBe("1")
+    expect(listenedMinutesLabel(103)).toBe("2")
   })
 })
 

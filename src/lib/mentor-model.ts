@@ -147,6 +147,7 @@ export const analyzeSentence = (
     guard: isModelAnalysis,
     maxTokens: 6000,
     onText,
+    cacheSystem: true,
   })
 
 export const askMentor = (input: Parameters<typeof askMessage>[0], onText: (delta: string) => void, meter: Meter) =>

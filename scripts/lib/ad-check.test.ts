@@ -15,11 +15,15 @@ import {
   placeSeams,
   proposalPlan,
   scanLines,
+  shippedJoins,
+  shippedSimulator,
   simulateCut,
+  splitAtWords,
   verdictProblems,
 } from "./ad-check.ts"
+import { cutTrimmed } from "./ad-cuts.ts"
 import type { Span } from "./silence.ts"
-import type { Cue } from "./vtt-to-sentences.ts"
+import { type Cue, secondsToTimestamp } from "./vtt-to-sentences.ts"
 
 const TEXTS = [
   "Hello and welcome to the show everyone, it is good to have you here today.",
@@ -179,6 +183,10 @@ describe("parseRanges", () => {
     ])
   })
 
+  it("reads a range that starts at a word inside its first line", () => {
+    assert.deepEqual(parseRanges("545:This-551", 600), [{ first: 544, last: 550, fromWord: "This" }])
+  })
+
   it("refuses ranges past the captions, backwards or overlapping", () => {
     assert.throws(() => parseRanges("3-11", 10))
     assert.throws(() => parseRanges("6-3", 10))
@@ -275,7 +283,7 @@ describe("judgeProposal", () => {
     assert.notEqual(judged.verdict, CAN_CUT)
     assert.match(
       judged.reasons.join("\n"),
-      /the seam at the start of line 3 falls between «This» and «episode», not where lines 2 and 3 meet/,
+      /the seam at the start of line 3 falls between «This» and «episode», not where line 2 and line 3 meet/,
     )
   })
 
@@ -286,6 +294,102 @@ describe("judgeProposal", () => {
     const judged = judgeProposal({ lines, cues: lines, ranges, placed, mixed: new Set(), appleMixed: new Set() })
     assert.notEqual(judged.verdict, CAN_CUT)
     assert.match(judged.reasons.join("\n"), /found no pause/)
+  })
+})
+
+describe("--propose --shipped", () => {
+  const rowsOf = (lines: readonly Cue[]) =>
+    lines.map(l => ({ startTime: secondsToTimestamp(l.start), endTime: secondsToTimestamp(l.end), text: l.text }))
+  const offsetsOf = (l: Cue) => {
+    const n = l.text.split(/\s+/).length
+    return Array.from({ length: n }, (_, k) => Math.round((k * (l.end - l.start) * 1000) / n))
+  }
+  const timesOf = (lines: readonly Cue[]) => ({ words: Object.fromEntries(lines.map(l => [l.text, offsetsOf(l)])) })
+  const shipped = (
+    lines: readonly Cue[],
+    spec: string,
+    hearFrom: readonly Cue[] = lines,
+    words: { words: Record<string, number[]> } = timesOf(lines),
+  ) => {
+    const split = splitAtWords(lines, parseRanges(spec, lines.length), words)
+    const placed = placeSeams(proposalPlan(split.lines, split.ranges, lines.at(-1)!.end + 1), hearing(hearFrom))
+    const judged = judgeProposal({
+      lines: split.lines,
+      cues: [],
+      ranges: split.ranges,
+      placed,
+      mixed: new Set(),
+      appleMixed: new Set(),
+      simulate: shippedSimulator(rowsOf(lines), split),
+      tool: "retrim.ts --sponsors",
+    })
+    return { split, judged, words, joins: shippedJoins(split, judged.cuts, []) }
+  }
+
+  it("judges an ad on the captions as they are now and joins the two lines either side as they read", () => {
+    const lines = linesOf(TEXTS)
+    const { judged, joins } = shipped(lines, "3-6")
+    assert.equal(judged.verdict, CAN_CUT)
+    assert.deepEqual(
+      joins.map(j => [j.before, j.after]),
+      [
+        [
+          { line: 1, text: TEXTS[1] },
+          { line: 6, text: TEXTS[6] },
+        ],
+      ],
+    )
+    const cut = cutTrimmed({ sentences: rowsOf(lines), words: null, cuts: judged.cuts, joins })
+    assert.deepEqual(
+      cut.dropped.map(d => d.line),
+      [2, 3, 4, 5],
+    )
+    assert.deepEqual(cut.retexted, [])
+  })
+
+  it("says a cut fails when its lines either side would not survive retrim.ts --sponsors", () => {
+    const lines = linesOf(TEXTS)
+    const split = splitAtWords(lines, parseRanges("3-6", lines.length), null)
+    const sim = shippedSimulator(rowsOf(lines), split)
+    assert.deepEqual(sim([[7.6, 23.7]]), { removed: [2, 3, 4, 5], added: [], warnings: [] })
+    assert.match(sim([[3, 23.7]]).warnings.join("\n"), /starts inside the cut/)
+  })
+
+  it("cuts from a word inside a line: the seam lands between that word and the one before, and the line keeps its start", () => {
+    const mixed = `${TEXTS[1]} ${TEXTS[2]}`
+    const texts = [TEXTS[0], mixed, ...TEXTS.slice(3)]
+    const lines = linesOf(texts)
+    const at = lines[1].start + 2
+    const head = { start: lines[1].start, end: at - PAUSE, text: TEXTS[1] }
+    const tail = { start: at, end: lines[1].end, text: TEXTS[2] }
+    const words = timesOf(lines)
+    words.words[mixed] = [...offsetsOf(head), ...offsetsOf(tail).map(o => o + 2000)]
+    const split = splitAtWords(lines, parseRanges("2:This-5", lines.length), words)
+    assert.deepEqual(
+      split.lines.slice(1, 3).map(l => [l.text, l.start, l.end]),
+      [
+        [TEXTS[1], lines[1].start, at],
+        [TEXTS[2], at, lines[1].end],
+      ],
+    )
+    assert.deepEqual(split.ranges, [{ first: 2, last: 5 }])
+    const heard = split.lines.map((l, i) => (i === 1 ? { ...l, end: l.end - PAUSE } : l))
+    const { judged, joins } = shipped(lines, "2:This-5", heard, words)
+    assert.equal(judged.verdict, CAN_CUT)
+    const [[start]] = judged.cuts
+    assert.ok(start > at - PAUSE && start <= at, `${start} lies between «year.» and «This»`)
+    assert.deepEqual(joins[0].before, { line: 1, text: TEXTS[1] })
+    assert.deepEqual(joins[0].after, { line: 5, text: TEXTS[6] })
+    const cut = cutTrimmed({ sentences: rowsOf(lines), words, cuts: judged.cuts, joins })
+    assert.deepEqual(cut.retexted, [{ line: 1, from: mixed, to: TEXTS[1] }])
+    assert.deepEqual(cut.words!.words![TEXTS[1]], offsetsOf(head))
+  })
+
+  it("refuses a word the line does not hold, or a line with no word times", () => {
+    const lines = linesOf(TEXTS)
+    const words = { words: Object.fromEntries(lines.map(l => [l.text, offsetsOf(l)])) }
+    assert.throws(() => splitAtWords(lines, parseRanges("3:Zebra-6", lines.length), words), /no word «Zebra»/)
+    assert.throws(() => splitAtWords(lines, parseRanges("3:Acme-6", lines.length), { words: {} }), /no word times/)
   })
 })
 
@@ -416,5 +520,12 @@ describe("parseAdCheckArgs", () => {
     assert.throws(() => parseAdCheckArgs(["ep", "--verdict", "maybe"]))
     assert.throws(() => parseAdCheckArgs(["ep", "--mixed", "6"]))
     assert.throws(() => parseAdCheckArgs(["ep", "--propose", "3-6", "--verdict", "cut"]))
+  })
+
+  it("takes --shipped only with --propose on the episode's own files, and a range from a word only with --shipped", () => {
+    assert.equal(parseAdCheckArgs(["ep", "--propose", "545:This-551", "--shipped"]).shipped, true)
+    assert.throws(() => parseAdCheckArgs(["ep", "--shipped"]))
+    assert.throws(() => parseAdCheckArgs(["ep", "--propose", "3-6", "--shipped", "--captions", "source"]))
+    assert.throws(() => parseAdCheckArgs(["ep", "--propose", "545:This-551"]))
   })
 })

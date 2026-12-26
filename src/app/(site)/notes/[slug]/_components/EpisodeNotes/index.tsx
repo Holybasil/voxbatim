@@ -13,6 +13,7 @@ import ListenPill from "@/components/ListenPill"
 import ListenedLine from "@/components/ListenedLine"
 import NoteWindow, { useNoteWindow } from "@/components/NoteWindow"
 import PageState from "@/components/PageState"
+import PausedState, { useResumedReach } from "@/components/PausedState"
 import Toaster from "@/components/Toaster"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -99,14 +100,16 @@ const EpisodeNotes = ({ slug }: { slug: string }) => (
 
 const EpisodeNotesBody = ({ slug }: { slug: string }) => {
   const go = useMayBeSignedIn()
-  const allNotes = useNotes(go).rows
+  const notesView = useNotes(go)
+  const allNotes = notesView.rows
   const listening = useListeningTotals(go)
   const completions = useCompletions(go)
   const episode = useEpisodeBySlug().get(slug)
   const toast = Toast.useToastManager()
   const deleteNote = useDeleteNote()
   const warm = useWarm()
-  const [pull, setPull] = useState<Reach | null>(null)
+  const [pulled, setPull] = useState<Reach | null>(null)
+  const pull = useResumedReach(pulled, notesView.reach)
   const [sharing, setSharing] = useState<{ note: KnowledgeNote; nested: boolean } | null>(null)
   const noteWindow = useNoteWindow()
   const showWindow = noteWindow.show
@@ -216,17 +219,21 @@ const EpisodeNotesBody = ({ slug }: { slug: string }) => {
   const finished = completionFor(completions.rows, slug) !== undefined
   const seconds = listening.rows.find(total => total.slug === slug)?.seconds
 
+  const paused = notes.length === 0 && pull === "paused"
   const failed = notes.length === 0 && pull === "unreachable"
-  const empty = notes.length === 0 && pull !== null && !failed
-  const loading = !failed && !empty && !ready
+  const empty = notes.length === 0 && pull !== null && !failed && !paused
+  const loading = !failed && !paused && !empty && !ready
 
-  const body = failed ? (
-    <div className="flex max-w-prose flex-col items-start gap-4">
-      <p role="alert" className="text-meta text-fg-muted">
-        Couldn&rsquo;t reach the server, so this page can&rsquo;t show your notes. Nothing is lost.
-      </p>
+  const body = paused ? (
+    <PausedState what="your notes can’t be shown" slug={slug}></PausedState>
+  ) : failed ? (
+    <PageState
+      voice={warm.voice}
+      line="Couldn’t reach the server, so this page can’t show your notes."
+      sub="Nothing is lost."
+    >
       <Button onClick={retry}>Try again</Button>
-    </div>
+    </PageState>
   ) : empty ? (
     <PageState voice={warm.voice} line="No notes left from this episode.">
       <Button render={<Link href="/notes" />}>Back to All Notes</Button>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { basedOnLabels, chatMessage, parseChatRequest, reviewOnPage } from "./mentor-panel-prompts"
+import { chatMessage, parseChatRequest, reviewOnPage } from "./mentor-panel-prompts"
 import { type DigestAttempt, digestLabel, practiceDigest } from "./practice-digest"
 
 const attempt = (item: string, correct: boolean): DigestAttempt => ({
@@ -40,20 +40,6 @@ describe("practiceDigest", () => {
     expect(lines.filter(line => line.startsWith("- "))).toEqual(["- take up: 2 of 3 right", "- 缓和语气: 1 of 2 right"])
     const order = ["fifth", "third", "first", "fourth", "second"]
     expect(lines.flatMap(line => order.filter(word => line.includes(`“${word}”`)))).toEqual(order)
-  })
-})
-
-describe("basedOnLabels", () => {
-  it("keeps known ids once, in order, at most four", () => {
-    const labels = new Map([
-      ["a", "A"],
-      ["b", "B"],
-      ["c", "C"],
-      ["d", "D"],
-      ["e", "E"],
-    ])
-    expect(basedOnLabels(["b", "zz", "b", "a"], labels)).toEqual(["B", "A"])
-    expect(basedOnLabels(["a", "b", "c", "d", "e"], labels)).toHaveLength(4)
   })
 })
 

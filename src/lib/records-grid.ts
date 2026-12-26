@@ -192,18 +192,37 @@ export const stepTargets = (calendar: Calendar | undefined, today: string, targe
   return { previous: wrap(previous), next: wrap(next) }
 }
 
+interface LatestRecords {
+  day: { day: string; seen: boolean; empty: boolean } | null
+  week: { start: string; seen: boolean } | null
+}
+
+const unseenTarget = ({ day, week }: LatestRecords, today: string, withEmpty: boolean): RecordsTarget | null => {
+  if (day && !day.seen && (withEmpty || !day.empty) && day.day < today) return { kind: "day", day: day.day }
+  if (week && !week.seen && week.start < mondayOf(today)) return { kind: "week", start: week.start }
+  return null
+}
+
+export const answerUnseen = (
+  answer: {
+    day: { period: string; seen: boolean; empty: boolean } | null
+    week: { start: string; seen: boolean } | null
+  },
+  today: string,
+  withEmpty = false,
+) => unseenTarget({ day: answer.day && { ...answer.day, day: answer.day.period }, week: answer.week }, today, withEmpty)
+
+export const calendarUnseen = (calendar: Calendar, today: string) =>
+  unseenTarget({ day: calendar.latestDay, week: calendar.latestWeek }, today, false)
+
 export const defaultTarget = (
   calendar: Calendar | undefined,
   today: string,
   now = new Date(),
 ): RecordsTarget | null => {
   if (!calendar) return null
-  const latestDay = calendar.latestDay
-  if (latestDay && !latestDay.seen && latestDay.day < today) return { kind: "day", day: latestDay.day }
-  const latestWeek = calendar.latestWeek
-  if (latestWeek && !latestWeek.seen && latestWeek.start < mondayOf(today)) {
-    return { kind: "week", start: latestWeek.start }
-  }
+  const unseen = unseenTarget({ day: calendar.latestDay, week: calendar.latestWeek }, today, true)
+  if (unseen) return unseen
   if (yesterdayPending(calendar, today, now)) return { kind: "day", day: yesterdayOf(today) }
   if (pastDays(calendar, today).length === 0 && selectableWeeks(calendar, today).length === 0) return null
   return { kind: "day", day: today }

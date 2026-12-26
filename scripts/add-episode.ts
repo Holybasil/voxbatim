@@ -17,9 +17,11 @@ import { hearWindow } from "./lib/ad-seams.ts"
 import {
   CONCURRENT,
   EDGE_TRIM_MIN_SECONDS,
+  type HeardSource,
   STEPS,
   type StepState,
   adoptAdVerdict,
+  claudeMissingStep,
   commitBlockers,
   decodeProblems,
   heardStretch,
@@ -48,7 +50,7 @@ import {
   unsettled,
   withoutTail,
 } from "./lib/add-episode.ts"
-import { TRANSCRIPT_FILE, parseTtml, sameDelivery, servedWords } from "./lib/apple-transcript.ts"
+import { TRANSCRIPT_FILE, appleOnOurClock, parseTtml, sameDelivery } from "./lib/apple-transcript.ts"
 import { formatTokens } from "./lib/claude-cli.ts"
 import { readCsv, writeCsv } from "./lib/csv.ts"
 import { appPosition, sentenceLengthPer10Min } from "./lib/decode-runaway.ts"
@@ -61,6 +63,7 @@ import type { Span } from "./lib/silence.ts"
 import { SPONSORS_FILE, appleSentencesOutside } from "./lib/sponsor-segments.ts"
 import { timestampToSeconds } from "./lib/vtt-to-sentences.ts"
 import { CACHE_FILE } from "./lib/whisper-cache.ts"
+import { wordsFromTranscription } from "./lib/whisper-words.ts"
 import { appleByRow, offsetsByRow } from "./lib/word-times.ts"
 
 const OUT_ROOT = "public/podcast-folder"
@@ -304,6 +307,8 @@ const STEP = {
     state.data.sponsorsError = null
     const r = await run("node", ["scripts/sponsors.ts", slug, "--out", out], join(runDir, "sponsors.log"))
     if (r.code === 0) return { status: "done" }
+    const missing = claudeMissingStep(r.code)
+    if (missing) return missing
     state.data.sponsorsError = tail(r.out, 2)
     return { status: "partial", notes: [`sponsor reads not looked for, nothing cut: ${state.data.sponsorsError}`] }
   },
@@ -335,6 +340,8 @@ const STEP = {
     const r = await run("node", ["scripts/caption-check.ts", slug, "--json"], join(runDir, "captions.log"), {
       stdoutPath: out,
     })
+    const missing = claudeMissingStep(r.code)
+    if (missing) return missing
     try {
       readJson(out)
     } catch {
@@ -562,6 +569,11 @@ function mismatches() {
   )
 }
 
+function secondWhisper() {
+  const cachePath = join(dir, CACHE_FILE)
+  return existsSync(cachePath) ? readJson(cachePath).whisper?.transcription : null
+}
+
 function recognitionSources() {
   const sources: RecognitionSource[] = []
   const applePath = join(dir, TRANSCRIPT_FILE)
@@ -578,8 +590,7 @@ function recognitionSources() {
       lines: appleSentencesOutside(parseTtml(readFileSync(applePath, "utf-8")).sentences, skips),
     })
   }
-  const cachePath = join(dir, CACHE_FILE)
-  const transcription = existsSync(cachePath) ? readJson(cachePath).whisper?.transcription : null
+  const transcription = secondWhisper()
   if (transcription)
     sources.push({
       label: "whisper's second pass",
@@ -657,12 +668,17 @@ function nightFacts() {
   const wordsPath = join(dir, "index.words.json")
   const wordsFile = existsSync(wordsPath) ? readJson(wordsPath) : null
   const fromApple = appleByRow(lines, wordsFile)
+  const perRow = offsetsByRow(lines, wordsFile)
   const captionsPath = join(runDir, "captions.json")
   const captions = existsSync(captionsPath) ? readJson(captionsPath).episodes[0] : null
   const [m, d, y] = (entry.date ?? "").split("/")
   const sponsors = state.steps.sponsors ? sponsorFacts(sponsorsFacts(meta)) : null
   const apple = existsSync(applePath)
-    ? appleOff(lines, servedWords(parseTtml(readFileSync(applePath, "utf-8")), meta.adCuts ?? []), { skip: fromApple })
+    ? appleOff(
+        lines,
+        appleOnOurClock(parseTtml(readFileSync(applePath, "utf-8")), meta, { rows: lines, perRow }).words,
+        { skip: fromApple },
+      )
     : null
   return {
     date: state.date,
@@ -695,7 +711,7 @@ function nightFacts() {
     retime: state.data.retime ?? null,
     apple: apple && { ...apple, sameDelivery: sameDelivery(apple) },
     words: {
-      timed: wordsFile ? offsetsByRow(lines, wordsFile).filter(Boolean).length : 0,
+      timed: perRow.filter(Boolean).length,
       apple: fromApple.filter(Boolean).length,
       appleProblem: state.data.appleWords?.problem ?? null,
       appleReopened: state.data.appleWords?.reopened ?? 0,
@@ -754,16 +770,32 @@ function readFileText() {
     state.data.commit || !state.data.commitBlockers?.length
       ? []
       : (state.data.heardStretches ?? []).filter(s => uncaptionedSpeech(rows, [s]).length)
+  const picks = state.data.read ?? []
   const applePath = join(dir, TRANSCRIPT_FILE)
-  const served =
-    missed.length && existsSync(applePath)
-      ? servedWords(parseTtml(readFileSync(applePath, "utf-8")), readJson(join(dir, "index.json")).adCuts ?? [])
-      : null
+  const meta = readJson(join(dir, "index.json"))
+  const appleTtml =
+    (missed.length || picks.length) && existsSync(applePath) ? parseTtml(readFileSync(applePath, "utf-8")) : null
+  const wordsPath = join(dir, "index.words.json")
+  const perRow = offsetsByRow(rows, existsSync(wordsPath) ? readJson(wordsPath) : null)
+  const apple = appleTtml ? appleOnOurClock(appleTtml, meta, { rows, perRow }) : null
   const parts = [
-    readContext(rows, translations, state.data.read ?? []),
-    missedContext(rows, translations, served, missed),
+    readContext(rows, translations, picks, picks.length ? heardSources(apple) : []),
+    missedContext(rows, translations, apple?.words ?? null, missed),
   ]
   return parts.filter(Boolean).join("\n") || null
+}
+
+function heardSources(apple: ReturnType<typeof appleOnOurClock> | null): HeardSource[] {
+  const problem = apple ? apple.problem : "no Apple transcript"
+  const transcription = secondWhisper()
+  return [
+    { label: "Apple", words: problem ? null : apple!.words, none: problem ?? "" },
+    {
+      label: "whisper's second pass",
+      words: transcription ? wordsFromTranscription(transcription) : null,
+      none: "no such transcript",
+    },
+  ]
 }
 
 const readMd = readFileText()

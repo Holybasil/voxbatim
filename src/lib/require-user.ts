@@ -14,6 +14,8 @@ import { GOOGLE } from "./account-id"
 import { resolveAccount } from "./accounts-db"
 import { type AuthConfig, type Identity, type Session, isAllowedEmail, readAuthConfig } from "./auth-config"
 import { db } from "./db"
+import { PAUSED, isPausedError, pausedUntil } from "./db-paused"
+import { devPausedUntil } from "./dev-db-paused"
 import { LAN_SIGNED_OUT_COOKIE_NAME, isLanSignInRequest, isLanWriteAllowed } from "./lan-sign-in"
 import { SESSION_COOKIE_NAME, sessionCookieOptions, sessionExpiryFrom, signSession, verifySession } from "./session"
 
@@ -116,7 +118,19 @@ export const PRIVATE = { "cache-control": "private, no-store" }
 
 export const failure = (error: string, status: number) => Response.json({ error }, { status })
 
-export const unavailable = (label: string, error: unknown) => {
+const pausedUntilFor = async (error: unknown): Promise<string | null> => {
+  if (!isPausedError(error)) return null
+  return (await devPausedUntil()) ?? pausedUntil(Date.now())
+}
+
+export const unavailable = async (label: string, error: unknown) => {
   console.error(`${label}:`, error)
-  return failure("storage unavailable", 503)
+  const until = await pausedUntilFor(error)
+  return until ? Response.json({ error: PAUSED, until }, { status: 503 }) : failure("storage unavailable", 503)
+}
+
+export const storageFailure = async (label: string, error: unknown) => {
+  console.error(`${label}:`, error)
+  const until = await pausedUntilFor(error)
+  return until ? { failure: "paused" as const, until } : { failure: "storage" as const }
 }

@@ -401,6 +401,10 @@ describe("grading that keeps failing", () => {
     expect(gradingStopOf(again)).toBe("unreachable")
   })
 
+  it("stops on the first grading the paused database refused", () => {
+    expect(gradingStopOf(gradingFailed(NO_TROUBLE, first.attemptId, failed("paused")))).toBe("paused")
+  })
+
   it("starts counting again after a grading that lands", () => {
     expect(gradingStopOf(gradingFailed(NO_TROUBLE, second.attemptId, failed("model")))).toBeNull()
   })

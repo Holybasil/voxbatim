@@ -134,8 +134,14 @@
     "schema": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["answer_zh", "expressions", "based_on"],
+      "required": ["entries_to_give", "answer_zh", "expressions", "based_on"],
       "properties": {
+        "entries_to_give": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "answer_zh": {
           "type": "string"
         },

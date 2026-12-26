@@ -1,6 +1,6 @@
 import { db } from "@/lib/db"
 import { markRecordSeen } from "@/lib/records-db"
-import { requireUser } from "@/lib/require-user"
+import { requireUser, unavailable } from "@/lib/require-user"
 import { MAX_ID_LENGTH } from "@/lib/units-payload"
 
 export const runtime = "nodejs"
@@ -18,7 +18,6 @@ export const POST = async (request: Request) => {
     await markRecordSeen(db(), auth.userId, id)
     return Response.json({ ok: true })
   } catch (error) {
-    console.error("records seen:", error)
-    return Response.json({ error: "storage unavailable" }, { status: 503 })
+    return unavailable("records seen", error)
   }
 }

@@ -71,6 +71,8 @@ describe("bubbleOf", () => {
     practise: null,
     continuing: null,
     page: "other",
+    here: null,
+    reading: false,
     today,
   }
   const all: BubbleInputs = {
@@ -79,6 +81,8 @@ describe("bubbleOf", () => {
     practise: { start: lastWeek, left: 3 },
     continuing: { slug: "half", name: "Half heard" },
     page: "other",
+    here: null,
+    reading: false,
     today,
   }
   const pick = (inputs: Partial<BubbleInputs>, dismissed: string[] = []) =>
@@ -142,12 +146,14 @@ describe("bubbleOf", () => {
     expect(pick({ continuing, page: "home" })).toBeNull()
   })
 
-  it("on last week's Records week turns the practice reminder into the one that starts practice", () => {
+  it("leaves last week's practice to that week's own page, which lists it", () => {
     const practise = { start: lastWeek, left: 3 }
+    const continuing = { slug: "half", name: "Half heard" }
     expect(pick({ practise })).toEqual({ kind: "practise", start: lastWeek, left: 3 })
-    expect(pick({ practise, page: "practise-week" })).toEqual({ kind: "practise-here", start: lastWeek, left: 3 })
-    expect(pick({ practise, page: "practise-week" }, [`practise:${lastWeek}`])).toMatchObject({
-      kind: "practise-here",
+    expect(pick({ practise, page: "practise-week" })).toBeNull()
+    expect(pick({ practise, continuing, page: "practise-week" })).toBeNull()
+    expect(pick({ practise: { start: lastWeek, left: 0 }, continuing, page: "practise-week" })).toMatchObject({
+      kind: "continue",
     })
   })
 
@@ -170,6 +176,33 @@ describe("bubbleOf", () => {
     })
     expect(pick({ answer: { hasGoal: true, day: { ...day, empty: true }, week } })).toMatchObject({ kind: "day" })
     expect(pick({ answer: { hasGoal: true, day, week } }, ["w"])).toMatchObject({ kind: "day" })
+  })
+
+  it("never points at the record already on screen", () => {
+    const here = { kind: "day", day: "2026-11-23" } as const
+    expect(pick({ answer: { hasGoal: true, day, week: null }, here })).toBeNull()
+    expect(pick({ answer: { hasGoal: true, day: { ...day, empty: true }, week: null }, here })).toBeNull()
+    expect(pick({ answer: { hasGoal: true, day, week }, here })).toEqual({ kind: "week", id: "w", start: "2026-11-16" })
+    expect(pick({ answer: { hasGoal: true, day, week }, here: { kind: "week", start: "2026-11-16" } })).toEqual({
+      kind: "day",
+      id: "d",
+      period: "2026-11-23",
+      empty: false,
+    })
+    expect(pick({ ...all, here })).toMatchObject({ kind: "review" })
+  })
+
+  it("while a new record is being read, offers only the other new record", () => {
+    const here = { kind: "day", day: "2026-11-23" } as const
+    expect(pick({ ...all, here, reading: true })).toBeNull()
+    expect(pick({ ...all, answer: { hasGoal: false, day, week }, here, reading: true })).toEqual({
+      kind: "week",
+      id: "w",
+      start: "2026-11-16",
+    })
+    const onWeek = { kind: "week", start: lastWeek } as const
+    expect(pick({ ...all, answer: seen, page: "practise-week", here: onWeek, reading: true })).toBeNull()
+    expect(pick({ ...all, answer: seen, here, reading: true })).toBeNull()
   })
 
   it("waits until every source has answered", () => {
@@ -245,7 +278,6 @@ describe("bubbleText", () => {
     const practise = { kind: "practise" as const, start: "2026-11-16", left: 7 }
     expect(bubbleText(practise, "2026-11-24")).toBe("7 practice items from last week are waiting!")
     expect(bubbleText({ ...practise, left: 1 }, "2026-11-24")).toBe("1 practice item from last week is waiting!")
-    expect(bubbleText({ ...practise, kind: "practise-here" }, "2026-11-24")).toBe("7 left this week. Let’s do one now!")
     expect(bubbleText({ kind: "continue", slug: "s", name: "Why Reddit built it" }, "2026-11-24")).toBe(
       "Pick up Why Reddit built it",
     )

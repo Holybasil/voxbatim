@@ -2,6 +2,9 @@ import { queryOptions, skipToken, useMutation, useMutationState, useQuery } from
 
 import { useSyncExternalStore } from "react"
 
+import { markPaused, markReachable } from "@/stores/notices"
+
+import { isPausedDay, pausedUntilOf } from "./db-paused"
 import { STREAM_TYPE, readStream } from "./mentor-stream"
 import type { ModelCause } from "./model-cause"
 import { notSetUpOf } from "./not-set-up"
@@ -10,25 +13,28 @@ import { getQueryClient } from "./query-client"
 import type { AnalysisAnswer, AnalysisRequest, AskRequest, MentorMessage } from "./sentence-analysis"
 
 export type MentorFailure =
-  "signed-out" | "fuse" | "not-set-up" | "changed" | "model" | "storage" | "no-analysis" | "unreachable"
+  "signed-out" | "fuse" | "not-set-up" | "changed" | "model" | "storage" | "paused" | "no-analysis" | "unreachable"
 
 export class MentorError extends Error {
   readonly failure: MentorFailure
   readonly question: MentorMessage | null
   readonly modelCause: ModelCause | null
   readonly threw: boolean
+  readonly until: string | null
 
   constructor(
     failure: MentorFailure,
     question: MentorMessage | null = null,
     modelCause: ModelCause | null = null,
     threw = false,
+    until: string | null = null,
   ) {
     super(failure)
     this.failure = failure
     this.question = question
     this.modelCause = modelCause
     this.threw = threw
+    this.until = until
   }
 }
 
@@ -107,12 +113,19 @@ export const post = async (endpoint: string, body: unknown, draftKey: string): P
     } catch {
       throw new MentorError("unreachable")
     }
-    if (last?.type === "done") return last.payload
+    if (last?.type === "done") {
+      markReachable()
+      return last.payload
+    }
     const question = last?.question
+    const until = last?.failure === "paused" && isPausedDay(last.until) ? last.until : null
+    if (until) markPaused(until)
     throw new MentorError(
-      last?.failure ?? "unreachable",
+      last?.failure === "paused" && !until ? "storage" : (last?.failure ?? "unreachable"),
       isMessage(question) ? question : null,
       last?.type === "error" ? (last.cause ?? null) : null,
+      false,
+      until,
     )
   }
   let payload: unknown = null
@@ -122,6 +135,11 @@ export const post = async (endpoint: string, body: unknown, draftKey: string): P
   if (!response.ok) {
     const { question, error } = (payload ?? {}) as { question?: unknown; error?: unknown }
     if (response.status === 401) recheckSession()
+    const until = response.status === 503 ? pausedUntilOf(payload) : null
+    if (until) {
+      markPaused(until)
+      throw new MentorError("paused", isMessage(question) ? question : null, null, false, until)
+    }
     const failure = notSetUpOf(response.status, payload)
       ? "not-set-up"
       : response.status === 400 && error === "unknown sentence"
@@ -129,6 +147,7 @@ export const post = async (endpoint: string, body: unknown, draftKey: string): P
         : FAILURE_BY_STATUS[response.status]
     throw new MentorError(failure ?? "unreachable", isMessage(question) ? question : null)
   }
+  markReachable()
   return payload
 }
 

@@ -16,12 +16,36 @@
  * - Run from a scratch directory; Node does the file I/O and the `claude` process has no reason to
  *   sit in the repo.
  */
-import { spawn } from "node:child_process"
-import { mkdtempSync, rmSync } from "node:fs"
+import { type ChildProcess, spawn } from "node:child_process"
+import { accessSync, constants, mkdtempSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { delimiter, join } from "node:path"
 
 const DEFAULT_TIMEOUT_MS = 5 * 60_000
+
+export const CLAUDE_MISSING_EXIT = 3
+const CLAUDE_MISSING = "`claude` CLI not found on PATH or at ~/.local/bin/claude"
+
+const isExecutable = (path: string) => {
+  try {
+    accessSync(path, constants.X_OK)
+    return statSync(path).isFile()
+  } catch {
+    return false
+  }
+}
+
+export function findClaude(env: Record<string, string | undefined> = process.env): string | null {
+  const dirs = (env.PATH ?? "").split(delimiter).filter(Boolean)
+  if (env.HOME) dirs.push(join(env.HOME, ".local", "bin"))
+  return dirs.map(dir => join(dir, "claude")).find(isExecutable) ?? null
+}
+
+export function exitUnlessClaude() {
+  if (findClaude()) return
+  console.error(`✗ ${CLAUDE_MISSING}`)
+  process.exit(CLAUDE_MISSING_EXIT)
+}
 
 interface ModelUsage {
   canonicalModel?: string
@@ -100,7 +124,7 @@ export const addTokens = (a: Tokens, b: Tokens): Tokens => ({
   output: a.output + b.output,
 })
 
-const compact = (n: number) =>
+export const compact = (n: number) =>
   n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n)
 
 export const formatTokens = (t: Tokens) =>
@@ -142,6 +166,12 @@ export const claudeArgs = ({
   ...(jsonSchema ? ["--json-schema", JSON.stringify(jsonSchema)] : []),
 ]
 
+const running = new Set<ChildProcess>()
+
+export const stopRunningClaude = () => {
+  for (const child of running) child.kill("SIGTERM")
+}
+
 /**
  * @param userPrompt sent on stdin, so nothing has to survive shell quoting
  */
@@ -150,14 +180,17 @@ export function runClaude(
   { systemPrompt, model = "opus", effort = "high", timeoutMs, jsonSchema }: ClaudeOptions = {},
 ): Promise<ClaudeReply> {
   const args = claudeArgs({ systemPrompt, model, effort, jsonSchema })
+  const bin = findClaude()
+  if (!bin) return Promise.reject(new Error(CLAUDE_MISSING))
 
   return new Promise((resolve, reject) => {
-    const child = spawn("claude", args, {
+    const child = spawn(bin, args, {
       cwd: getScratchDir(),
       env: childEnv(process.env),
       stdio: ["pipe", "pipe", "pipe"],
       timeout: timeoutMs ?? DEFAULT_TIMEOUT_MS,
     })
+    running.add(child)
 
     /*
      * `setEncoding` is what keeps a multi-byte character whole, and without it the corruption is
@@ -177,11 +210,13 @@ export function runClaude(
     child.stdout.on("data", c => (stdout += c))
     child.stderr.on("data", c => (stderr += c))
 
-    child.on("error", (err: NodeJS.ErrnoException) =>
-      reject(new Error(err.code === "ENOENT" ? "`claude` CLI not found on PATH" : `spawn failed: ${err.message}`)),
-    )
+    child.on("error", (err: NodeJS.ErrnoException) => {
+      running.delete(child)
+      reject(new Error(err.code === "ENOENT" ? CLAUDE_MISSING : `spawn failed: ${err.message}`))
+    })
 
     child.on("close", (code, signal) => {
+      running.delete(child)
       if (signal) return reject(new Error(`claude was killed by ${signal} (timeout?)`))
       if (code !== 0) return reject(new Error(`claude exited ${code}: ${exitDetail(stdout, stderr)}`))
 

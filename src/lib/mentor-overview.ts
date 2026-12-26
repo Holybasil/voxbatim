@@ -2,6 +2,7 @@ import { PHONETIC } from "../../shared/shadow.ts"
 import { WEAKNESS_NAMES, type Weakness, isWeakness } from "../../shared/weakness.ts"
 import { MONTHS, addDays, dayFromKey, localDayKey, startOfWeek } from "./finished-grid"
 import { routeOf } from "./mentor-scope"
+import type { RecordsTarget } from "./records"
 import { RECORDS_PATH, isRecordsPath, withoutTrailingSlash } from "./records-route"
 import type { StatusResponse } from "./review-api"
 import { type Tier, tierOf } from "./review-history"
@@ -106,7 +107,6 @@ export type Bubble =
   | { kind: "review"; day: string; left: number; started: boolean }
   | { kind: "goal" }
   | { kind: "practise"; start: string; left: number }
-  | { kind: "practise-here"; start: string; left: number }
   | { kind: "continue"; slug: string; name: string }
   | null
 
@@ -120,6 +120,8 @@ export interface BubbleInputs {
   practise: PractiseLeft | null | undefined
   continuing: { slug: string; name: string } | null | undefined
   page: BubblePage
+  here: RecordsTarget | null
+  reading: boolean
   today: string
 }
 
@@ -140,10 +142,12 @@ export const bubbleSectionOf = (pathname: string) => {
   return isRecordsPath(path) ? RECORDS_PATH : path
 }
 
-const recordBubble = (answer: BubbleAnswer, dismissed: ReadonlySet<string>): Bubble => {
+const recordBubble = (answer: BubbleAnswer, dismissed: ReadonlySet<string>, here: RecordsTarget | null): Bubble => {
   const { day, week } = answer
-  const dayOpen = day && !day.seen && !dismissed.has(day.id) ? day : null
-  const weekOpen = week && !week.seen && !dismissed.has(week.id) ? week : null
+  const dayHere = here?.kind === "day" && here.day === day?.period
+  const weekHere = here?.kind === "week" && here.start === week?.start
+  const dayOpen = day && !day.seen && !dayHere && !dismissed.has(day.id) ? day : null
+  const weekOpen = week && !week.seen && !weekHere && !dismissed.has(week.id) ? week : null
   if (dayOpen && weekOpen && !dayOpen.empty) {
     return {
       kind: "both",
@@ -157,11 +161,11 @@ const recordBubble = (answer: BubbleAnswer, dismissed: ReadonlySet<string>): Bub
 }
 
 const reviewId = (day: string) => `review:${day}`
-const practiseId = (kind: "practise" | "practise-here", start: string) => `${kind}:${start}`
+const practiseId = (start: string) => `practise:${start}`
 const continueId = (slug: string) => `continue:${slug}`
 
 export const bubbleOf = (
-  { answer, review, practise, continuing, page, today }: BubbleInputs,
+  { answer, review, practise, continuing, page, here, reading, today }: BubbleInputs,
   dismissed: ReadonlySet<string>,
 ): Bubble => {
   if (answer === undefined || review === undefined || practise === undefined || continuing === undefined) return null
@@ -170,19 +174,21 @@ export const bubbleOf = (
   const reviewLeft = review?.planned ? review.left : 0
   if (page === "review" && reviewLeft > 0) return null
 
-  const record = answer && recordBubble(answer, dismissed)
+  const record = answer && recordBubble(answer, dismissed, here)
   if (record) return record
+  if (reading) return null
   if (page !== "review" && reviewLeft > 0 && !dismissed.has(reviewId(today))) {
     return { kind: "review", day: today, left: reviewLeft, started: (review?.done ?? 0) > 0 }
   }
   if (goal) return goal
   if (page === "review") return null
 
-  if (practise && practise.left > 0 && practise.start === lastWeekStart(today)) {
-    const { start, left } = practise
-    if (page === "practise-week") {
-      if (!dismissed.has(practiseId("practise-here", start))) return { kind: "practise-here", start, left }
-    } else if (!dismissed.has(practiseId("practise", start))) return { kind: "practise", start, left }
+  const lastWeeks = practise && practise.left > 0 && practise.start === lastWeekStart(today) ? practise : null
+  if (lastWeeks) {
+    if (page === "practise-week") return null
+    if (!dismissed.has(practiseId(lastWeeks.start))) {
+      return { kind: "practise", start: lastWeeks.start, left: lastWeeks.left }
+    }
   }
   if (continuing && page !== "home" && !dismissed.has(continueId(continuing.slug))) {
     return { kind: "continue", slug: continuing.slug, name: continuing.name }
@@ -194,7 +200,7 @@ export const bubbleIds = (bubble: Exclude<Bubble, null>) => {
   if (bubble.kind === "goal") return [GOAL_BUBBLE]
   if (bubble.kind === "both") return [bubble.day.id, bubble.week.id]
   if (bubble.kind === "review") return [reviewId(bubble.day)]
-  if (bubble.kind === "practise" || bubble.kind === "practise-here") return [practiseId(bubble.kind, bubble.start)]
+  if (bubble.kind === "practise") return [practiseId(bubble.start)]
   if (bubble.kind === "continue") return [continueId(bubble.slug)]
   return [bubble.id]
 }
@@ -212,7 +218,6 @@ const reviewText = (left: number, started: boolean) => {
 export const bubbleText = (bubble: Exclude<Bubble, null>, today: string) => {
   if (bubble.kind === "goal") return "Set a goal for targeted tutoring."
   if (bubble.kind === "review") return reviewText(bubble.left, bubble.started)
-  if (bubble.kind === "practise-here") return `${bubble.left} left this week. Let’s do one now!`
   if (bubble.kind === "practise") {
     return bubble.left === 1
       ? "1 practice item from last week is waiting!"

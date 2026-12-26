@@ -1,4 +1,5 @@
 import { shiftSeconds } from "./ad-cuts.ts"
+import { wordsByStretch } from "./apple-stretches.ts"
 import { appleCheck } from "./retime-captions.ts"
 import type { Sentence } from "./vtt-to-sentences.ts"
 import { secondsToTimestamp, timestampToSeconds } from "./vtt-to-sentences.ts"
@@ -196,6 +197,12 @@ export const SAME_DELIVERY_MAX_MEDIAN_MS = 500
 export const sameDelivery = ({ lines, located, medianMs }: { lines: number; located: number; medianMs: number }) =>
   (lines ? located / lines : 0) >= SAME_DELIVERY_MIN_SHARE && medianMs <= SAME_DELIVERY_MAX_MEDIAN_MS
 
+const openedRows = (rows: readonly Sentence[], perRow: readonly (readonly number[] | null)[]) =>
+  rows.map((r, i) => ({
+    ...r,
+    startTime: secondsToTimestamp(timestampToSeconds(r.startTime) + (perRow[i]?.[0] ?? 0) / 1000),
+  }))
+
 export function deliveryProblem(
   apple,
   meta,
@@ -207,13 +214,28 @@ export function deliveryProblem(
     return `Apple transcribed ${apple.duration}s of audio and ours is ${delivered}s, not the same delivery`
   }
   if (!Array.isArray(rows)) throw new Error("deliveryProblem needs the caption rows when Apple's TTML has no duration")
-  const opened = rows.map((r, i) => ({
-    ...r,
-    startTime: secondsToTimestamp(timestampToSeconds(r.startTime) + (perRow[i]?.[0] ?? 0) / 1000),
-  }))
-  const check = appleCheck(opened, servedWords(apple, meta.adCuts ?? []))
+  const check = appleCheck(openedRows(rows, perRow), servedWords(apple, meta.adCuts ?? []))
   if (sameDelivery(check)) return null
   const { lines, located, medianMs } = check
   const share = lines ? located / lines : 0
   return `Apple's TTML states no audio length; only ${Math.round(share * 100)}% of the lines match the captions, median ${(medianMs / 1000).toFixed(2)}s apart, not the same delivery`
+}
+
+export function appleOnOurClock(
+  apple: AppleTranscript,
+  meta,
+  { rows, perRow = [] }: { rows: Sentence[]; perRow?: (number[] | null)[] },
+): { problem: string | null; words: TtmlWord[] } {
+  const problem = deliveryProblem(apple, meta, { rows, perRow })
+  const served = servedWords(apple, meta.adCuts ?? []) as TtmlWord[]
+  if (!problem) return { problem, words: served }
+  const heard = apple.sentences.flatMap(s => s.words)
+  const { words, offAt } = wordsByStretch(rows, perRow, heard, { duration: meta.durationSeconds, adCuts: meta.adCuts })
+  if (!sameDelivery(appleCheck(openedRows(rows, perRow), words))) return { problem, words: served }
+  if (offAt !== null)
+    return {
+      problem: `${problem}; aligned stretch by stretch, the lines from ${offAt + 1} on still do not match`,
+      words: served,
+    }
+  return { problem: null, words }
 }

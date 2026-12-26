@@ -9,7 +9,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { TRANSCRIPT_FILE, deliveryProblem, parseTtml, servedWords } from "./lib/apple-transcript.ts"
+import { TRANSCRIPT_FILE, appleOnOurClock, parseTtml } from "./lib/apple-transcript.ts"
 import { appleFill, writesAnything } from "./lib/apple-words.ts"
 import { readCsv } from "./lib/csv.ts"
 import { appleByRow, offsetsByRow, wordTimesFile } from "./lib/word-times.ts"
@@ -56,10 +56,10 @@ const meta = readJson(join(dir, "index.json"))
 const apple = parseTtml(readFileSync(join(dir, TRANSCRIPT_FILE), "utf-8"))
 const rows = readCsv(join(dir, "index.csv"))
 const file = readJson(wordsPath)
-const problem = deliveryProblem(apple, meta, { rows, perRow: offsetsByRow(rows, file) })
+const { problem, words: served } = appleOnOurClock(apple, meta, { rows, perRow: offsetsByRow(rows, file) })
 if (problem) skip(problem, problem)
 
-const result = appleFill({ rows, file, served: servedWords(apple, meta.adCuts ?? []) })
+const result = appleFill({ rows, file, served })
 
 console.log(`▸ ${slug}`)
 if (!result.ok) {

@@ -30,6 +30,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path"
 
 import { TRANSLATION_FILE } from "../shared/language.ts"
+import { md5Of } from "./lib/ad-check.ts"
 import {
   type CutJoin,
   adFlagsFromCuts,
@@ -72,6 +73,7 @@ interface Options {
   cuts: Span[]
   trimmedCuts: Span[]
   joins: CutJoin[]
+  sponsorsAudio: string | null
   keepUntrimmed: boolean
   tolerance: number
 }
@@ -85,6 +87,7 @@ function parseArgs(argv: string[]) {
     cuts: [],
     trimmedCuts: [],
     joins: [],
+    sponsorsAudio: null,
     keepUntrimmed: false,
     tolerance: 3,
   }
@@ -100,10 +103,13 @@ function parseArgs(argv: string[]) {
     } else if (a === "--sponsors") {
       const path = argv[++i]
       if (!path || !existsSync(path)) die(`--sponsors needs an existing sponsors.json, got ${path}`)
-      const planned = (JSON.parse(readFileSync(path, "utf-8")) as { segments: PlannedSponsorCut[] }).segments.filter(
-        s => s.cut,
-      )
+      const file = JSON.parse(readFileSync(path, "utf-8")) as {
+        segments: PlannedSponsorCut[]
+        audio?: { md5: string }
+      }
+      const planned = file.segments.filter(s => s.cut)
       if (!planned.length) die(`${path} has no segment to cut`)
+      opts.sponsorsAudio = file.audio?.md5 ?? null
       opts.trimmedCuts.push(...planned.map(s => s.cut!))
       opts.keepUntrimmed = true
       opts.joins.push(...planned.map(s => s.join!))
@@ -130,6 +136,8 @@ const metaPath = join(dir, "index.json")
 for (const p of [mp3Path, vttPath, metaPath]) if (!existsSync(p)) die(`Missing ${p}`)
 
 const meta = JSON.parse(readFileSync(metaPath, "utf-8"))
+if (opts.sponsorsAudio && md5Of(mp3Path) !== opts.sponsorsAudio)
+  die("index.mp3 is not the audio the --sponsors file was planned on; plan it again")
 if (opts.trimmedCuts.length) {
   await cutTrimmedEpisode()
   process.exit(0)

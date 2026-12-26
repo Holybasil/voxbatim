@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { CalendarDay, RecordsCalendar } from "./records"
 import {
   addMonths,
+  answerUnseen,
   buildRecordsGrid,
   defaultTarget,
   formatWeekRange,
@@ -229,6 +230,30 @@ describe("stepTargets", () => {
     const steps = stepTargets(calendar(), TODAY, { kind: "week", start: "2026-11-16" })
     expect(steps.next).toBeNull()
     expect(steps.previous).toEqual({ kind: "week", start: "2026-11-09" })
+  })
+})
+
+describe("answerUnseen", () => {
+  it("reads the bubble's daily record by its period, then the weekly summary", () => {
+    const day = { period: "2026-11-23", seen: false, empty: false }
+    const week = { start: "2026-11-16", seen: false }
+    expect(answerUnseen({ day, week }, TODAY)).toEqual({ kind: "day", day: "2026-11-23" })
+    expect(answerUnseen({ day: { ...day, seen: true }, week }, TODAY)).toEqual({ kind: "week", start: "2026-11-16" })
+  })
+
+  it("skips an unseen quiet day, which has no summary to read", () => {
+    const quiet = { period: "2026-11-23", seen: false, empty: true }
+    expect(answerUnseen({ day: quiet, week: null }, TODAY)).toBeNull()
+    expect(answerUnseen({ day: quiet, week: null }, TODAY, true)).toEqual({ kind: "day", day: "2026-11-23" })
+    expect(answerUnseen({ day: quiet, week: { start: "2026-11-16", seen: false } }, TODAY)).toEqual({
+      kind: "week",
+      start: "2026-11-16",
+    })
+  })
+
+  it("skips a record for today or for this week", () => {
+    expect(answerUnseen({ day: { period: TODAY, seen: false, empty: false }, week: null }, TODAY)).toBeNull()
+    expect(answerUnseen({ day: null, week: { start: "2026-11-23", seen: false } }, TODAY)).toBeNull()
   })
 })
 

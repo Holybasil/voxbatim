@@ -18,6 +18,7 @@ import {
 } from "react"
 
 import { SCROLL_ENTRY, readEntry, writeEntry } from "@/lib/entry-state"
+import { INPUT_EVENTS } from "@/lib/scroll-intent-events"
 import { cn } from "@/lib/utils"
 
 import { useHideOnScroll } from "./use-hide-on-scroll"
@@ -27,7 +28,6 @@ type Edge = "top" | "bottom"
 const REVEAL_WITHIN_MIN = 56
 const SCROLL_SAVE_MS = 300
 const RESTORE_WITHIN_MS = 1000
-const INPUT_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"] as const
 const LEAVING = "a[href], [data-mentor-launcher-area] button"
 
 export interface ChromeInsets {

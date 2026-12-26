@@ -17,6 +17,7 @@ import { useMediaQuery } from "@/hooks/use-media-query"
 import { useSendTap } from "@/hooks/use-send-tap"
 import { useTapFocusInPlace } from "@/hooks/use-tap-focus-in-place"
 import { blurPlaceholder } from "@/lib/channels"
+import { pausedNoteSave, pausedUntilOfError } from "@/lib/db-paused"
 import type { KnowledgeNote } from "@/lib/knowledge-note"
 import { MAX_NOTE_BODY } from "@/lib/note-payload"
 import { useUpdateNoteBody } from "@/lib/notes-sync"
@@ -111,7 +112,15 @@ const NoteWindow = ({
         onOpenChange(false)
       } else setEditing(null)
     } catch (failure) {
-      toast.add({ description: reachOf(failure) === "signed-out" ? "Sign in to save notes." : "Couldn’t save" })
+      const reach = reachOf(failure)
+      toast.add({
+        description:
+          reach === "signed-out"
+            ? "Sign in to save notes."
+            : reach === "paused"
+              ? pausedNoteSave(pausedUntilOfError(failure))
+              : "Couldn’t save",
+      })
     } finally {
       setSaving(false)
     }

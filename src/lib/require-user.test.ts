@@ -8,10 +8,10 @@
  * quiet. Too strict and `curl` verification stops working, which looks like a broken API. Too loose
  * and the lock is not there, which looks like nothing at all.
  */
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { readAuthConfig } from "./auth-config"
-import { authorize, isSameOrigin, refuseForeignOrigin } from "./require-user"
+import { authorize, isSameOrigin, refuseForeignOrigin, unavailable } from "./require-user"
 
 const HOST = "voxbatim.example"
 
@@ -109,5 +109,35 @@ describe("authorize", () => {
 
   it("refuses no session", () => {
     expect(authorize(config, null)).toBeNull()
+  })
+})
+
+describe("unavailable", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  const quiet = () => vi.spyOn(console, "error").mockImplementation(() => {})
+
+  it("answers a paused database with 503 and the day it comes back", async () => {
+    quiet()
+    vi.useFakeTimers({ now: Date.parse("2026-12-23T10:00:00Z") })
+    const paused = new Error("Server error (HTTP status 402): Your project has exceeded the data transfer quota.")
+
+    const response = await unavailable("units", paused)
+
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ error: "paused", until: "2027-01-01" })
+  })
+
+  it("answers any other failure as storage unavailable", async () => {
+    quiet()
+    for (const error of [new Error("Server error (HTTP status 500): internal"), new TypeError("fetch failed"), null]) {
+      const response = await unavailable("units", error)
+
+      expect(response.status).toBe(503)
+      expect(await response.json()).toEqual({ error: "storage unavailable" })
+    }
   })
 })

@@ -1,5 +1,6 @@
 import type { audioFingerprint } from "./ad-check.ts"
 import { clampToCuts, shiftSeconds } from "./ad-cuts.ts"
+import { CLAUDE_MISSING_EXIT } from "./claude-cli.ts"
 import type { CsvRow } from "./csv.ts"
 import { SPEAKER_PREFIX, SPEAKER_PREFIX_MAX_SHARE } from "./decode-runaway.ts"
 import type { Span } from "./silence.ts"
@@ -487,10 +488,32 @@ const captionItem = (rows: CsvRow[], translations: Record<string, string>, i: nu
   return `- ${bold ? `**${line}**` : line}\n  ${translations[rows[i].text] ?? "(no translation)"}`
 }
 
+export interface HeardSource {
+  label: string
+  words: { start: number; end: number; text: string }[] | null
+  none: string
+}
+
+const heardOver = (heard: HeardSource[], from: number, to: number) =>
+  heard.map(({ label, words, none }) => {
+    if (!words) return `${label}: ${none}`
+    const said = words.filter(w => (w.start + w.end) / 2 >= from && (w.start + w.end) / 2 < to).map(w => w.text)
+    return `${label} (${clock(from)}–${clock(to)}): ${said.length ? `“${said.join(" ")}”` : "no words here"}`
+  })
+
+export const claudeMissingStep = (code: number | null) =>
+  code === CLAUDE_MISSING_EXIT
+    ? {
+        status: "failed",
+        notes: ["claude not found on PATH or in ~/.local/bin; install it and resume, which runs this step again"],
+      }
+    : null
+
 export function readContext(
   rows: CsvRow[],
   translations: Record<string, string>,
   picks: { index: number; start: number; text: string; reasons: string[] }[],
+  heard: HeardSource[] = [],
 ) {
   if (!picks.length) return null
   const sections = picks.map(pick => {
@@ -507,8 +530,10 @@ export function readContext(
     const to = Math.min(rows.length - 1, index + READ_CONTEXT_LINES)
     const items: string[] = []
     for (let i = from; i <= to; i++) items.push(captionItem(rows, translations, i, i === index))
-    const at = clock(timestampToSeconds(rows[index].startTime))
-    return `## Line ${index + 1} · ${at} · ${reasons}\n\n${items.join("\n")}`
+    const start = timestampToSeconds(rows[index].startTime)
+    const heardLines = heardOver(heard, start, timestampToSeconds(rows[index].endTime))
+    const below = heardLines.length ? `\n\n${heardLines.join("\n")}` : ""
+    return `## Line ${index + 1} · ${clock(start)} · ${reasons}\n\n${items.join("\n")}${below}`
   })
   return `# Lines to read (${picks.length})\n\n${sections.join("\n\n")}\n`
 }
@@ -523,10 +548,7 @@ export function missedContext(
   const sections = stretches.map(s => {
     const [from, to] = hearingWindow(s.from, s.to)
     const span = `${clock(from)}–${clock(to)}`
-    const said = (served ?? []).filter(w => w.end > from && w.start < to).map(w => w.text)
-    const apple = !served
-      ? "Apple: no Apple transcript"
-      : `Apple (${span}): ${said.length ? `“${said.join(" ")}”` : "no words here"}`
+    const [apple] = heardOver([{ label: "Apple", words: served, none: "no Apple transcript" }], from, to)
     const items = rows.flatMap((r, i) =>
       timestampToSeconds(r.endTime) > from && timestampToSeconds(r.startTime) < to
         ? [captionItem(rows, translations, i)]

@@ -219,7 +219,7 @@ export const tripFuse = (state: SessionState, newId: NewId): SessionState => {
   }
 }
 
-export type GradingStop = "offline" | "unreachable" | "signed-out" | ModelCause | "mentor"
+export type GradingStop = "offline" | "unreachable" | "signed-out" | "paused" | ModelCause | "mentor"
 
 export interface GradingTrouble {
   failures: number
@@ -245,6 +245,7 @@ const ONE_QUESTION: readonly MentorFailure[] = ["fuse", "not-set-up", "changed",
 const stopOf = ({ failure, online, threw, cause }: GradeFailure): GradingStop | null => {
   if (ONE_QUESTION.includes(failure)) return null
   if (failure === "signed-out") return "signed-out"
+  if (failure === "paused") return "paused"
   if (failure === "unreachable" && !online) return "offline"
   if (failure === "unreachable" && threw) return "unreachable"
   return failure === "model" && cause ? cause : "mentor"
@@ -252,7 +253,8 @@ const stopOf = ({ failure, online, threw, cause }: GradeFailure): GradingStop | 
 
 export const gradingFailed = (trouble: GradingTrouble, attemptId: string, failed: GradeFailure): GradingTrouble => {
   const stop = stopOf(failed)
-  return stop === null ? trouble : { failures: trouble.failures + 1, stop, attemptId }
+  if (stop === null) return trouble
+  return { failures: stop === "paused" ? FAILURES_TO_STOP : trouble.failures + 1, stop, attemptId }
 }
 
 export const gradingStopOf = (trouble: GradingTrouble): GradingStop | null =>

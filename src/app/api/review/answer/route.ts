@@ -2,7 +2,7 @@ import { gradeCloze } from "@/lib/cloze"
 import { type Sql, db } from "@/lib/db"
 import { scheduleNext } from "@/lib/fsrs-card"
 import { loadLibrary } from "@/lib/library-files"
-import { failure, requireUser } from "@/lib/require-user"
+import { failure, requireUser, unavailable } from "@/lib/require-user"
 import type { AnswerResult } from "@/lib/review-api"
 import {
   type AttemptRow,
@@ -95,7 +95,7 @@ export const POST = async (request: Request) => {
       if (!attempt) {
         if (!(await recordCloze(sql, auth.userId, input))) return failure("sentence not found", 409)
         attempt = await readAttempt(sql, auth.userId, input.attemptId)
-        if (!attempt) return failure("storage unavailable", 503)
+        if (!attempt) return unavailable("review answer", null)
         if (attempt.applied) return appliedState(sql, auth.userId, attempt)
       }
       if (input.gradeBy === "mentor") return failure("unusable payload", 400)
@@ -115,6 +115,9 @@ export const POST = async (request: Request) => {
 
     const card = await readCard(sql, auth.userId, attempt.lemmaKey, attempt.senseNo)
     if ((card?.rowVersion ?? 0) !== input.rowVersion || card?.suspended) return failure("card changed", 409)
+    if (!card && (await readCardUnits(sql, auth.userId, attempt.lemmaKey, attempt.senseNo)).length === 0) {
+      return failure("card changed", 409)
+    }
 
     const next = await scheduleNext(card?.card ?? null, input.grade, new Date())
     const applied = await applyAnswer(sql, auth.userId, {
@@ -138,7 +141,6 @@ export const POST = async (request: Request) => {
       card: { key: cardKey(attempt.lemmaKey, attempt.senseNo), ...applied },
     } satisfies AnswerResult)
   } catch (error) {
-    console.error("review answer:", error)
-    return failure("storage unavailable", 503)
+    return unavailable("review answer", error)
   }
 }

@@ -7,7 +7,7 @@ import type { ReactNode } from "react"
 
 import { useEpisodeBySlug } from "@/components/EpisodesProvider"
 import { Button } from "@/components/ui/button"
-import { listenedMinutes } from "@/lib/listening"
+import { listenedMinutesLabel } from "@/lib/listening"
 import { type DayEpisodeRow, statsListens } from "@/lib/records"
 import { plural } from "@/lib/records-build"
 
@@ -20,7 +20,7 @@ const Cell = ({
   children,
 }: {
   label: string
-  value: number
+  value: number | string
   unit?: string
   children?: ReactNode
 }) => (
@@ -97,7 +97,7 @@ const ActivityCells = ({
   const seconds = brief ? heard.reduce((sum, episode) => sum + episode.seconds, 0) : listenedSeconds
   return (
     <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-      <Cell label="Listening" value={listenedMinutes(seconds)} unit="min">
+      <Cell label="Listening" value={listenedMinutesLabel(seconds)} unit="min">
         <Episodes episodes={heard}></Episodes>
       </Cell>
       <Cell label="Expressions saved" value={saved}>

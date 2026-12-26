@@ -8,14 +8,17 @@
  *
  * Server-only. Nothing under a "use client" boundary may import this.
  */
-import { neon } from "@neondatabase/serverless"
+import { neon, neonConfig } from "@neondatabase/serverless"
 import "server-only"
 
 import type { UnitKind } from "../../shared/selection.ts"
+import { devPausedFetch } from "./dev-db-paused"
 import type { EpisodeCompletion } from "./episode-completions"
 import type { EpisodeProgress } from "./episode-progress"
 import type { KnowledgeNote, NoteLine } from "./knowledge-note"
 import type { Unit, UnitEnrich } from "./units-store"
+
+if (process.env.NODE_ENV === "development") neonConfig.fetchFunction = devPausedFetch
 
 /**
  * A new client per call rather than a module-level one.

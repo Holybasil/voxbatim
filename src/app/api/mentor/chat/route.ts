@@ -1,5 +1,6 @@
 import { type Sql, db } from "@/lib/db"
 import { loadEpisodeNames } from "@/lib/episode-names"
+import { basedOnLabels } from "@/lib/learner-context"
 import { loadLibrary } from "@/lib/library-files"
 import { readConfusableLinks } from "@/lib/link-db"
 import { HISTORY_TURNS, chargeModelCall } from "@/lib/mentor-db"
@@ -30,7 +31,7 @@ import {
   unansweredOf,
   withoutAnswers,
 } from "@/lib/mentor-page-context"
-import { type ChatMessage, basedOnLabels, parseChatRequest, reviewOnPage } from "@/lib/mentor-panel-prompts"
+import { type ChatMessage, parseChatRequest, reviewOnPage } from "@/lib/mentor-panel-prompts"
 import { recordsPage } from "@/lib/mentor-records-page"
 import { REVIEW_RECORD_ID, readsDay, todaysReview } from "@/lib/mentor-review-today"
 import { historySince, scopeOf, scopeSessionId } from "@/lib/mentor-scope"
@@ -45,7 +46,7 @@ import {
 import { streamResponse } from "@/lib/mentor-stream"
 import type { RecordsTarget } from "@/lib/records"
 import { readRecordsDay, readRecordsWeek, readSavedIn } from "@/lib/records-db"
-import { failure, requireUser } from "@/lib/require-user"
+import { failure, requireUser, storageFailure, unavailable } from "@/lib/require-user"
 import { readAnsweredLemmas, readDay, readToday } from "@/lib/review-db"
 import { refuseNotSetUp } from "@/lib/set-up"
 
@@ -210,8 +211,7 @@ export const POST = async (request: Request) => {
     try {
       return Response.json({ messages: await readChat(sql, userId, sessionId, since) })
     } catch (error) {
-      console.error("mentor chat storage:", error)
-      return failure("storage unavailable", 503)
+      return unavailable("mentor chat storage", error)
     }
   }
 
@@ -253,8 +253,7 @@ export const POST = async (request: Request) => {
       body: page ? { text: input.text, page: pageSummary(page) } : { text: input.text },
     })
   } catch (error) {
-    console.error("mentor chat storage:", error)
-    return failure("storage unavailable", 503)
+    return unavailable("mentor chat storage", error)
   }
 
   return streamResponse(async send => {
@@ -300,9 +299,9 @@ export const POST = async (request: Request) => {
         payload: { messages: [question, answer], followUps: cleanFollowUps(reply.value.follow_ups) },
       })
     } catch (error) {
-      console.error("mentor chat storage:", error)
+      const failed = await storageFailure("mentor chat storage", error)
       await deleteChat(sql, userId, question.id).catch(() => {})
-      send({ type: "error", failure: "storage" })
+      send({ type: "error", ...failed })
     }
   })
 }

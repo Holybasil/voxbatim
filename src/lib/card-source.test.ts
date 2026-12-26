@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest"
 import {
   bareExpression,
   cardState,
+  diffBase,
   effectiveSource,
   expressionFor,
   placeSources,
   revisionEnrich,
+  revisionLemma,
   sourceExpression,
   sourcesOf,
 } from "./card-source"
@@ -62,6 +64,9 @@ const withReplies = sourcesOf(
   [original],
   [question("q1"), reply("a", [revisedA]), question("q2"), reply("b", [revisedB, other])],
 )
+const onlyInReplies = sourcesOf([], [reply("a", [revisedA]), reply("b", [revisedB])])
+const revisedC = expression({ note_zh: "追问 C" })
+const threeReplies = sourcesOf([], [reply("a", [revisedA]), reply("b", [revisedB]), reply("c", [revisedC])])
 
 describe("effectiveSource", () => {
   it("is the analysis for a card saved from it", () => {
@@ -94,9 +99,14 @@ describe("expressionFor", () => {
 })
 
 describe("cardState", () => {
-  it("offers update-and-save on a follow-up card revising an analysis card nobody saved", () => {
-    expect(cardState(undefined, "a", withReplies, SPAN)).toBe("revision")
+  it("offers update-and-save only on the newest follow-up card revising an analysis card nobody saved", () => {
     expect(cardState(undefined, "b", withReplies, " record  everything that activates ")).toBe("revision")
+    expect(cardState(undefined, "a", withReplies, SPAN)).toBe("unsaved")
+  })
+
+  it("offers update-and-save on the newest follow-up card revising an earlier answer's card when the analysis has none", () => {
+    expect(cardState(undefined, "b", onlyInReplies, SPAN)).toBe("revision")
+    expect(cardState(undefined, "a", onlyInReplies, SPAN)).toBe("unsaved")
   })
 
   it("is unsaved for an unsaved analysis card, and for a follow-up card the analysis does not have", () => {
@@ -109,39 +119,116 @@ describe("cardState", () => {
     expect(cardState(unit("a"), null, withReplies, SPAN)).toBe("saved")
   })
 
-  it("offers an update on a follow-up card whose version the saved card does not use", () => {
-    expect(cardState(unit(""), "a", withReplies, SPAN)).toBe("updatable")
+  it("offers an update on the newest follow-up card newer than the version the saved card uses", () => {
+    expect(cardState(unit(""), "b", withReplies, SPAN)).toBe("updatable")
     expect(cardState(unit("a"), "b", withReplies, SPAN)).toBe("updatable")
+  })
+
+  it("folds a follow-up card between the saved version and the newest one", () => {
+    expect(cardState(unit(""), "a", withReplies, SPAN)).toBe("superseded")
+  })
+
+  it("offers an update on a newer follow-up card when the analysis never had it", () => {
+    expect(cardState(unit("a"), "b", onlyInReplies, SPAN)).toBe("updatable")
+  })
+
+  it("folds a follow-up card older than the version the saved card uses, with or without the analysis", () => {
+    expect(cardState(unit("b"), "a", withReplies, SPAN)).toBe("superseded")
+    expect(cardState(unit("b"), "a", onlyInReplies, SPAN)).toBe("superseded")
+    expect(cardState(unit("b"), null, withReplies, SPAN)).toBe("saved")
   })
 
   it("is saved on the follow-up card the saved card already uses", () => {
     expect(cardState(unit("a"), "a", withReplies, SPAN)).toBe("saved")
   })
 
-  it("is saved, not updatable, for an old card saved from a reply when the analysis never had it", () => {
-    const onlyInReplies = sourcesOf([], [reply("a", [revisedA]), reply("b", [revisedB])])
+  it("reads an old card saved from a reply, whose source was never recorded, as the newest reply's version", () => {
     expect(cardState(unit(""), "b", onlyInReplies, SPAN)).toBe("saved")
-    expect(cardState(unit(""), "a", onlyInReplies, SPAN)).toBe("saved")
+    expect(cardState(unit(""), "a", onlyInReplies, SPAN)).toBe("superseded")
   })
 
   it("never offers an update on a saved card whose lemma is not known yet", () => {
     expect(cardState(unit("", { enrich: null }), "a", withReplies, SPAN)).toBe("saved")
   })
+
+  it("offers an update again on the follow-up card the saved card uses when its lemma is not the saved one", () => {
+    const renamed = sourcesOf([original], [reply("a", [expression({ lemma: "keep sb/sth recording everything" })])])
+    expect(cardState(unit("a"), "a", renamed, SPAN)).toBe("updatable")
+  })
+
+  it("is saved when the follow-up card's lemma differs from the saved one only in case or placeholders", () => {
+    const same = sourcesOf([original], [reply("a", [expression({ lemma: "Record sth everything that activates" })])])
+    expect(cardState(unit("a"), "a", same, SPAN)).toBe("saved")
+  })
+})
+
+describe("diffBase", () => {
+  it("is the analysis card whenever the analysis has the span", () => {
+    expect(diffBase(undefined, "b", withReplies, SPAN)).toBe("")
+    expect(diffBase(unit("a"), "b", withReplies, SPAN)).toBe("")
+  })
+
+  it("is the reply the saved card uses when the analysis has no card", () => {
+    expect(diffBase(unit("a"), "c", threeReplies, SPAN)).toBe("a")
+  })
+
+  it("is the nearest earlier reply with the span for an unsaved card the analysis does not have", () => {
+    expect(diffBase(undefined, "c", threeReplies, SPAN)).toBe("b")
+  })
+
+  it("is null when nothing earlier has the span", () => {
+    expect(diffBase(undefined, "a", threeReplies, SPAN)).toBeNull()
+  })
 })
 
 describe("revisionEnrich", () => {
-  it("keeps the analysis card's lemma, part of speech and forms, and takes the short sense from the revision", () => {
-    const renamed = expression({ lemma: "record everything that is activated", pos: "verb", sense_zh: "  新释义 " })
+  it("keeps the analysis card's part of speech and forms, and takes the lemma and short sense from the revision", () => {
+    const renamed = expression({ lemma: " keep sb/sth recorded ", pos: "verb", sense_zh: "  新释义 " })
     const sources = sourcesOf([expression({ forms: ["Record everything that activates"] })], [reply("a", [renamed])])
-    expect(revisionEnrich(sources, " record everything  that activates", renamed)).toEqual({
+    expect(revisionEnrich(sources, " record everything  that activates", renamed, "a")).toEqual({
       ...enrich,
+      lemmaKey: "keep recorded",
+      lemmaDisplay: "keep sb/sth recorded",
       senseZh: "新释义",
       searchPatterns: ["record everything that activates"],
     })
   })
 
-  it("is null when the analysis has no card at that span", () => {
-    expect(revisionEnrich(withReplies, "in my brain", other)).toBeNull()
+  it("keeps an earlier answer's forms and takes the revision's lemma when the analysis has no card at that span", () => {
+    const earlier = expression({ lemma: "record everything", forms: ["records everything"] })
+    const later = expression({ lemma: "record all", sense_zh: "新释义" })
+    const sources = sourcesOf([], [reply("a", [earlier]), reply("b", [later])])
+    expect(revisionEnrich(sources, SPAN, later, "b")).toMatchObject({
+      lemmaKey: "record all",
+      senseZh: "新释义",
+      searchPatterns: ["records everything"],
+    })
+  })
+
+  it("falls back to the revision's own lemma when nothing earlier has the span", () => {
+    expect(revisionEnrich(withReplies, "in my brain", other, "b")).toMatchObject({ lemmaKey: "in my brain" })
+  })
+})
+
+describe("revisionLemma", () => {
+  it("takes the revision's lemma when its key differs from the saved one", () => {
+    expect(revisionLemma(enrich, { lemma: " keep sb/sth recorded " })).toEqual({
+      lemmaKey: "keep recorded",
+      lemmaDisplay: "keep sb/sth recorded",
+    })
+  })
+
+  it("keeps the saved lemma when the revision's differs only in case, or has no key", () => {
+    const saved = { lemmaKey: enrich.lemmaKey, lemmaDisplay: enrich.lemmaDisplay }
+    expect(revisionLemma(enrich, { lemma: "Record everything that activates" })).toEqual(saved)
+    expect(revisionLemma(enrich, { lemma: "sth" })).toEqual(saved)
+  })
+
+  it("takes the revision's wording when only placeholders tell the two apart", () => {
+    expect(revisionLemma({ lemmaKey: "said", lemmaDisplay: "said" }, { lemma: "said sth" })).toEqual({
+      lemmaKey: "said",
+      lemmaDisplay: "said sth",
+    })
   })
 })
 

@@ -1,5 +1,5 @@
 import { db } from "@/lib/db"
-import { PRIVATE, requireUser } from "@/lib/require-user"
+import { PRIVATE, requireUser, unavailable } from "@/lib/require-user"
 import type { StatusResponse } from "@/lib/review-api"
 import { readToday } from "@/lib/review-db"
 import { parseTodayRequest } from "@/lib/review-grade"
@@ -22,7 +22,6 @@ export const POST = async (request: Request) => {
       : { planned: false, done: 0, left: 0 }
     return Response.json(status, { headers: PRIVATE })
   } catch (error) {
-    console.error("review status:", error)
-    return Response.json({ error: "storage unavailable" }, { status: 503 })
+    return unavailable("review status", error)
   }
 }

@@ -11,6 +11,7 @@ import {
   type FormEvent,
   type ReactNode,
   type UIEvent,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -27,8 +28,9 @@ import { useMediaQuery } from "@/hooks/use-media-query"
 import { SignInReturnContext, useSaveExpression } from "@/hooks/use-save-expression"
 import { dismissKeyboardAfterSend, pressBoxToFocus, useSendTap } from "@/hooks/use-send-tap"
 import { useTapFocusInPlace } from "@/hooks/use-tap-focus-in-place"
-import { cardState, revisionEnrich, senseOf, sourcesOf } from "@/lib/card-source"
+import { cardState, diffBase, revisionEnrich, revisionLemma, senseOf, sourcesOf } from "@/lib/card-source"
 import { crashSwitch } from "@/lib/crash-switch"
+import { pausedUntilOfError, untilLabel } from "@/lib/db-paused"
 import { caption } from "@/lib/fonts"
 import { USED_UP } from "@/lib/mentor-session-sync"
 import {
@@ -43,6 +45,8 @@ import {
 } from "@/lib/mentor-sync"
 import { MENTOR_NOT_SET_UP } from "@/lib/not-set-up"
 import { parsePartialJson } from "@/lib/partial-json"
+import { revealTop } from "@/lib/reveal"
+import { INPUT_EVENTS } from "@/lib/scroll-intent-events"
 import {
   MAX_QUESTION_LENGTH,
   type PlacedExpression,
@@ -53,12 +57,14 @@ import {
   mentorStatus,
 } from "@/lib/sentence-analysis"
 import type { Unit, UnitDraft } from "@/lib/units-store"
+import { useNotices } from "@/stores/notices"
 import { subscribeViewport } from "@/utils/visual-viewport"
 
 import { LEARNER_LANGUAGE } from "../../../shared/language.ts"
 import { type CardControls, type DiffTarget, updatedKey } from "./ExpressionCard"
 import MentorAnalysis from "./MentorAnalysis"
 import MentorChat from "./MentorChat"
+import { offsetIn, useFollowAnswer } from "./use-follow-answer"
 
 interface MorphStart {
   top: number
@@ -86,6 +92,7 @@ interface MentorDialogProps {
   onOpenChangeComplete?: (open: boolean) => void
   stored?: boolean
   onViewExpression?: (unit: Unit, from: DOMRect) => void
+  hasRelated?: (lemmaKey: string) => boolean
   fadeOut?: boolean
 }
 
@@ -96,8 +103,14 @@ const FAILURE_TEXT: Record<MentorFailure, string> = {
   "not-set-up": MENTOR_NOT_SET_UP,
   model: "The mentor couldn't answer this time.",
   storage: "The server couldn't store the mentor's answer.",
+  paused: "The mentor is paused.",
   "no-analysis": "The mentor needs to analyse this line before you can ask about it.",
   unreachable: "The server wasn't reachable.",
+}
+
+const failureText = (error: unknown) => {
+  const until = pausedUntilOfError(error)
+  return until ? `The mentor is paused until ${untilLabel(until)}.` : FAILURE_TEXT[failureOf(error)]
 }
 
 const SAVE_UNAVAILABLE =
@@ -149,6 +162,7 @@ const MentorDialogBody = ({
   contextReady = true,
   stored = false,
   onViewExpression,
+  hasRelated,
   lift,
   settled,
   morphing,
@@ -173,6 +187,11 @@ const MentorDialogBody = ({
   const sendTap = useSendTap()
   const questionField = useRef<HTMLTextAreaElement | null>(null)
   const layerBody = useRef<HTMLDivElement | null>(null)
+  const [layerEl, setLayerEl] = useState<HTMLDivElement | null>(null)
+  const layerRef = useCallback((element: HTMLDivElement | null) => {
+    layerBody.current = element
+    setLayerEl(element)
+  }, [])
   const reduceMotion = useReducedMotion()
   const { savedUnitFor, saveRevision, updateCard } = useSaveExpression(signInHref)
   const wide = useMediaQuery(WIDE, true)
@@ -180,6 +199,8 @@ const MentorDialogBody = ({
   const column = useRef<HTMLDivElement | null>(null)
   const analysisPane = useRef<HTMLElement | null>(null)
   const conversation = useRef<HTMLElement | null>(null)
+  const topEdge = useRef<HTMLDivElement | null>(null)
+  const bottomEdge = useRef<HTMLDivElement | null>(null)
   const liftedBy = useRef(lift)
   const liftedPane = useRef<HTMLElement | null>(null)
   const scrolledTo = useRef(new WeakMap<Element, number>())
@@ -188,6 +209,7 @@ const MentorDialogBody = ({
 
   const answer = analysis.data?.status === "done" ? analysis.data : null
   const failure = analysis.isError && !analysis.isFetching ? failureOf(analysis.error) : null
+  const paused = useNotices(state => state.paused)
   const stage = mentorStage({
     analysisDone: answer !== null,
     messageCount: answer?.messages.length ?? 0,
@@ -231,6 +253,8 @@ const MentorDialogBody = ({
     scrolledTo.current.set(scroller, scroller.scrollTop)
   }, [lift, wide, split, asking])
 
+  useFollowAnswer({ column, conversation, wide, shown: split && answer !== null, settled, asking })
+
   const draftFor = (expression: PlacedExpression): UnitDraft | null => {
     const enrich = enrichOf(expression)
     if (!enrich) return null
@@ -238,11 +262,13 @@ const MentorDialogBody = ({
   }
 
   const sources = useMemo(() => (answer ? sourcesOf(answer.analysis.expressions, answer.messages) : null), [answer])
-  const diffUnit = diffing
-    ? savedUnitFor({ slug, sentenceText, selectedText: diffing.span, sentenceZh: null })
-    : undefined
+  const unitAt = (span: string) => savedUnitFor({ slug, sentenceText, selectedText: span, sentenceZh: null })
+  const diffUnit = diffing ? unitAt(diffing.span) : undefined
   const diffState = diffing && sources ? cardState(diffUnit, diffing.source, sources, diffing.span) : null
   const activeDiff = diffState === "updatable" || diffState === "revision" ? diffing : null
+  const hostOf = (target: DiffTarget) =>
+    sources ? diffBase(unitAt(target.span), target.source, sources, target.span) : null
+  const inAnalysis = activeDiff ? hostOf(activeDiff) === "" : true
   if (diffing && sources && !activeDiff) setDiffing(null)
 
   const openLayer = (open: boolean) => {
@@ -251,13 +277,47 @@ const MentorDialogBody = ({
   }
 
   const diffKey = activeDiff ? updatedKey(activeDiff.source, activeDiff.span) : null
+  const reveal = useRef<{ card: HTMLElement | null } | null>(null)
+  const revealCard = useCallback(() => {
+    const pane = !inAnalysis
+      ? wide
+        ? conversation.current
+        : column.current
+      : wide
+        ? analysisPane.current
+        : layerShown
+          ? layerBody.current
+          : null
+    const card = reveal.current?.card
+    if (!pane || !card || !pane.contains(card)) return
+    reveal.current = null
+    const paneBox = pane.getBoundingClientRect()
+    const edges = wide && inAnalysis
+    const top = revealTop({
+      cardTop: offsetIn(pane, card) ?? 0,
+      cardHeight: card.getBoundingClientRect().height,
+      scrollTop: pane.scrollTop,
+      clientHeight: pane.clientHeight,
+      topInset: edges && topEdge.current ? topEdge.current.getBoundingClientRect().bottom - paneBox.top : 0,
+      bottomInset: edges && bottomEdge.current ? paneBox.bottom - bottomEdge.current.getBoundingClientRect().top : 0,
+    })
+    if (top !== null) pane.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" })
+  }, [wide, inAnalysis, layerShown, reduceMotion])
   useEffect(() => {
-    if (!diffKey) return
-    const container = wide ? analysisPane.current : layerShown ? layerBody.current : null
-    container
-      ?.querySelector("[data-diffing]")
-      ?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" })
-  }, [diffKey, wide, layerShown, reduceMotion])
+    reveal.current = diffKey ? { card: null } : null
+  }, [diffKey])
+  useEffect(revealCard, [revealCard])
+  useEffect(() => {
+    const pane = !inAnalysis ? (wide ? conversation.current : column.current) : wide ? analysisPane.current : layerEl
+    if (!pane || !diffKey) return
+    const cancel = () => {
+      reveal.current = null
+    }
+    for (const type of INPUT_EVENTS) pane.addEventListener(type, cancel, { passive: true })
+    return () => {
+      for (const type of INPUT_EVENTS) pane.removeEventListener(type, cancel)
+    }
+  }, [wide, inAnalysis, layerEl, diffKey])
 
   const controls: CardControls | undefined = sources
     ? {
@@ -265,16 +325,34 @@ const MentorDialogBody = ({
         diffing: activeDiff,
         updated,
         onView: onViewExpression,
+        hasRelated,
+        onDiffShown: card => {
+          const container = !inAnalysis
+            ? wide
+              ? conversation.current
+              : column.current
+            : wide
+              ? analysisPane.current
+              : layerBody.current
+          if (!reveal.current || !container?.contains(card)) return
+          reveal.current.card = card
+          revealCard()
+        },
         onDiff: target => {
           const same = activeDiff?.source === target.source && activeDiff.span === target.span
           setDiffing(same ? null : target)
-          if (!same && !wide) setLayerOpen(true)
+          if (!same && !wide && hostOf(target) === "") setLayerOpen(true)
         },
         onUpdate: async ({ draft, unit, span, source, expression, label }) => {
           const revised = { ...draft, contentSource: source }
-          const enrich = unit ? null : revisionEnrich(sources, span, expression)
+          const enrich = unit ? null : revisionEnrich(sources, span, expression, source)
           const pending = unit
-            ? updateCard(revised, unit, source, senseOf(expression))
+            ? updateCard(revised, {
+                unit,
+                source,
+                senseZh: senseOf(expression),
+                lemma: revisionLemma(unit.enrich, expression),
+              })
             : enrich && saveRevision({ ...revised, enrich }, label)
           if (!pending) return
           const key = updatedKey(source, span)
@@ -310,18 +388,22 @@ const MentorDialogBody = ({
 
   const analysisBody = failure ? (
     <div className="flex flex-col items-start gap-2 border-t border-fg/10 pt-4">
-      <p className="text-meta text-fg-muted">{FAILURE_TEXT[failure]}</p>
+      <p className="text-meta text-fg-muted">{failureText(analysis.error)}</p>
       {failure === "signed-out" && (
         <Button size="lg" render={<a href={signInHref} />} className="mt-6 self-center">
           Sign in
         </Button>
       )}
       {failure !== "signed-out" && <p className="text-meta text-fg-muted">{SAVE_UNAVAILABLE}</p>}
-      {failure !== "signed-out" && failure !== "fuse" && failure !== "not-set-up" && failure !== "changed" && (
-        <Button size="lg" onClick={() => void analysis.refetch()} className="mt-6 self-center">
-          Try again
-        </Button>
-      )}
+      {failure !== "signed-out" &&
+        failure !== "fuse" &&
+        failure !== "not-set-up" &&
+        failure !== "changed" &&
+        (failure !== "paused" || !paused) && (
+          <Button size="lg" onClick={() => void analysis.refetch()} className="mt-6 self-center">
+            Try again
+          </Button>
+        )}
     </div>
   ) : answer ? (
     <div className="border-t border-fg/10 pt-4">
@@ -412,7 +494,7 @@ const MentorDialogBody = ({
               messages={answer.messages}
               pendingQuestion={pendingQuestion}
               pendingAnswer={pendingAnswer}
-              error={ask.isError ? FAILURE_TEXT[failureOf(ask.error)] : null}
+              error={ask.isError ? failureText(ask.error) : null}
               draftFor={draftFor}
               controls={controls}
             ></MentorChat>
@@ -421,6 +503,7 @@ const MentorDialogBody = ({
       </div>
 
       <div
+        ref={topEdge}
         aria-hidden="true"
         className={clsx(
           "pointer-events-none relative z-edge hidden h-6 bg-panel/80 mask-b-from-0% backdrop-blur-md md:row-start-2 md:block md:self-start",
@@ -428,6 +511,7 @@ const MentorDialogBody = ({
         )}
       ></div>
       <div
+        ref={bottomEdge}
         aria-hidden="true"
         className={clsx(
           "pointer-events-none relative z-edge hidden h-8 bg-panel/80 mask-t-from-0% backdrop-blur-md md:block md:-translate-y-(--mentor-lift) md:self-end",
@@ -530,7 +614,7 @@ const MentorDialogBody = ({
               </Button>
             </div>
             <div
-              ref={layerBody}
+              ref={layerRef}
               className="flex min-h-0 flex-col gap-8 overflow-y-auto overscroll-contain px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
             >
               <div className="flex items-start gap-3">

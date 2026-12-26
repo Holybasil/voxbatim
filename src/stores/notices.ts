@@ -1,5 +1,7 @@
 import { create } from "zustand"
 
+import { refusesUpFront } from "@/lib/db-paused"
+
 export interface BrokenPiece {
   id: string
   pathname: string
@@ -9,8 +11,13 @@ export interface BrokenPiece {
 
 interface NoticesState {
   offline: boolean
+  paused: boolean
+  pausedUntil: string | null
+  toastsBottom: number
   broken: BrokenPiece[]
   setOffline: (offline: boolean) => void
+  setPaused: (until: string | null) => void
+  setToastsBottom: (bottom: number) => void
   reportBroken: (piece: BrokenPiece) => void
   dismissBroken: (id: string) => void
   keepBrokenOn: (pathname: string) => void
@@ -26,8 +33,22 @@ const together = (first: BrokenPiece["retry"], second: BrokenPiece["retry"]) =>
 
 export const useNotices = create<NoticesState>(set => ({
   offline: false,
+  paused: false,
+  pausedUntil: null,
+  toastsBottom: 0,
   broken: [],
   setOffline: offline => set(state => (state.offline === offline ? state : { offline })),
+  setPaused: until =>
+    set(state =>
+      until === null
+        ? state.paused
+          ? { paused: false }
+          : state
+        : state.paused && state.pausedUntil === until
+          ? state
+          : { paused: true, pausedUntil: until },
+    ),
+  setToastsBottom: toastsBottom => set(state => (state.toastsBottom === toastsBottom ? state : { toastsBottom })),
   reportBroken: piece =>
     set(state => {
       const same = state.broken.find(entry => entry.id === piece.id && entry.pathname === piece.pathname)
@@ -44,6 +65,20 @@ export const useNotices = create<NoticesState>(set => ({
 }))
 
 export const markOffline = () => useNotices.getState().setOffline(true)
+
+export const markPaused = (until: string) => useNotices.getState().setPaused(until)
+
+export const markReachable = () => useNotices.getState().setPaused(null)
+
+const knownPausedUntil = () => {
+  const { paused, pausedUntil } = useNotices.getState()
+  return paused ? pausedUntil : null
+}
+
+export const refusingUntil = () => {
+  const until = knownPausedUntil()
+  return refusesUpFront(until, Date.now()) ? until : null
+}
 
 const PROBE = "/voxbatim-glyph.svg"
 let probing: Promise<boolean> | null = null

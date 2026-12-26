@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { TRANSCRIPT_FILE, deliveryProblem, parseTtml, servedWords } from "./lib/apple-transcript.ts"
+import { TRANSCRIPT_FILE, appleOnOurClock, parseTtml } from "./lib/apple-transcript.ts"
 import { readCsv } from "./lib/csv.ts"
 import { droppedWordsBatch, findDroppedWords } from "./lib/dropped-words.ts"
 import { detectSilence } from "./lib/silence.ts"
@@ -35,12 +35,12 @@ function check() {
   const apple = parseTtml(readFileSync(join(dir, TRANSCRIPT_FILE), "utf-8"))
   const rows = readCsv(join(dir, "index.csv"))
   const timed = offsetsByRow(rows, readJson(join(dir, "index.words.json")))
-  const problem = deliveryProblem(apple, meta, { rows, perRow: timed })
+  const { problem, words: served } = appleOnOurClock(apple, meta, { rows, perRow: timed })
   if (problem) return { problem: `${problem}, so nothing was added`, found: [] }
   const found = findDroppedWords({
     rows,
     timed,
-    served: servedWords(apple, meta.adCuts ?? []),
+    served,
     silence: detectSilence(join(dir, "index.mp3"), { duration: meta.durationSeconds }),
   })
   return { problem: null, found, rows }

@@ -50,6 +50,7 @@ const FAILURE_TEXT: Record<Exclude<MentorFailure, "fuse" | "not-set-up" | "chang
   "signed-out": "You’re signed out, so the mentor can’t grade this.",
   model: "The mentor couldn’t grade this answer.",
   storage: "The grade couldn’t be stored.",
+  paused: "Saving is paused, so this answer can’t be graded.",
   unreachable: "Couldn’t reach the server to grade this.",
   "no-analysis": "This question changed on another device.",
 }
@@ -378,10 +379,16 @@ const TranslateQuestion = ({
           </p>
           {failure !== "fuse" && failure !== "not-set-up" && (
             <div className="flex gap-3">
-              <Button size="sm" onClick={submit}>
-                Retry
-              </Button>
-              <Button variant="text" size="sm" onClick={() => skipItem(item.attemptId)}>
+              {failure !== "paused" && (
+                <Button size="sm" onClick={submit}>
+                  Retry
+                </Button>
+              )}
+              <Button
+                variant={failure === "paused" ? "primary" : "text"}
+                size="sm"
+                onClick={() => skipItem(item.attemptId)}
+              >
                 Skip for now
               </Button>
             </div>

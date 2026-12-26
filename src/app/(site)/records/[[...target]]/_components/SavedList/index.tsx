@@ -8,14 +8,25 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useEpisodeBySlug } from "@/components/EpisodesProvider"
 import ExpressionDialog from "@/components/ExpressionDialog"
 import MentorDialog from "@/components/MentorDialog"
+import PageState from "@/components/PageState"
+import PausedState, { useResumedReach } from "@/components/PausedState"
 import Toaster from "@/components/Toaster"
 import { Button } from "@/components/ui/button"
 import { useMayBeSignedIn, useMe } from "@/hooks/use-me"
 import { loadSentence, sourceAt, useSentencePlayer } from "@/hooks/use-sentence-playback"
+import { useWarm } from "@/hooks/use-warm"
 import { timedCaption } from "@/lib/caption-words"
+import { pausedRefusal, pausedUntilOfError } from "@/lib/db-paused"
 import { type EpisodeAssets, loadEpisodeAssets } from "@/lib/episode-assets"
 import { useLinks } from "@/lib/links-sync"
-import { type ExpressionEntry, entryOf, recordsMatch, visibleStack } from "@/lib/related-expressions"
+import {
+  type ExpressionEntry,
+  entryOf,
+  recordsMatch,
+  relatedCount,
+  relatedOf,
+  visibleStack,
+} from "@/lib/related-expressions"
 import { type SavedGroup, freezeOrder, groupBySentence } from "@/lib/saved-groups"
 import { needsSenseRetry, retrySensesOnce } from "@/lib/sense-retry"
 import { findSentenceWindow } from "@/lib/sentence-audio"
@@ -25,6 +36,7 @@ import { useUnitDetails } from "@/lib/unit-details-sync"
 import { unitParams } from "@/lib/unit-params"
 import type { Unit } from "@/lib/units-store"
 import { type Reach, cachedUnit, pullUnits, reachOfError, unitsNow, useRemoveUnit, useUnits } from "@/lib/units-sync"
+import { refusingUntil } from "@/stores/notices"
 import { labelExcerpt } from "@/utils"
 
 import { renderPart } from "../CaptionParts"
@@ -112,8 +124,10 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
    * indefinitely: no message, no retry, nothing to distinguish it from a slow request. Keeping the
    * value is the whole fix; the four states below were already four different situations.
    */
-  const [pull, setPull] = useState<Reach | null>(null)
+  const [pulled, setPull] = useState<Reach | null>(null)
   const [arrival, setArrival] = useState<Arrival | null>(null)
+  const warm = useWarm()
+  const pull = useResumedReach(pulled, unitsView.reach)
 
   const settle = useCallback((reach: Reach) => {
     const view = unitsNow()
@@ -159,11 +173,20 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
       setRemovalError(null)
       const excerpt = labelExcerpt(units[0].selectedText ?? units[0].sentenceText)
 
+      const pausedUntil = refusingUntil()
+      if (pausedUntil) {
+        setRemovalError(pausedRefusal("remove", excerpt, pausedUntil))
+        return
+      }
+
       void Promise.all(units.map(unit => removeUnit(unit))).catch((error: unknown) => {
+        const reach = reachOfError(error)
         const message =
-          reachOfError(error) === "signed-out"
+          reach === "signed-out"
             ? `Couldn’t remove “${excerpt}”. This browser is signed out.`
-            : `Couldn’t remove “${excerpt}”. The server wasn’t reachable.`
+            : reach === "paused"
+              ? pausedRefusal("remove", excerpt, pausedUntilOfError(error))
+              : `Couldn’t remove “${excerpt}”. The server wasn’t reachable.`
         setRemovalError(message)
       })
     },
@@ -185,6 +208,11 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
   const targetReady = pull === "ok" || cachedUnit(unitsView, target) !== undefined
   const clearTarget = useCallback(() => void setTarget(null, { history: "replace" }), [setTarget])
   const links = useLinks()
+  const linkMap = links.data
+  const hasRelated = useCallback(
+    (lemmaKey: string) => linkMap !== undefined && relatedCount(relatedOf(lemmaKey, units, linkMap)) > 0,
+    [linkMap, units],
+  )
   const unitDetails = useUnitDetails()
   const details = unitDetails.data
 
@@ -378,14 +406,17 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
     shown.length === 0 ? (
       pull === null ? (
         <SavedSkeleton></SavedSkeleton>
+      ) : pull === "paused" ? (
+        <PausedState placement="in-flow" what="what you’ve saved can’t be shown"></PausedState>
       ) : pull === "unreachable" ? (
-        <div className="flex max-w-prose flex-col items-start gap-4">
-          <p role="alert" className="text-meta text-fg-muted">
-            Couldn&rsquo;t reach the server, so this page can&rsquo;t show what you&rsquo;ve saved. Nothing is lost. It
-            lives in the database, not in this browser.
-          </p>
+        <PageState
+          placement="in-flow"
+          voice={warm.voice}
+          line="Couldn’t reach the server, so this page can’t show what you’ve saved."
+          sub="Nothing is lost. It lives in the database, not in this browser."
+        >
           <Button onClick={retry}>Try again</Button>
-        </div>
+        </PageState>
       ) : pull === "signed-out" ? (
         <div className="flex max-w-prose flex-col items-start gap-4">
           <p className="text-meta text-fg-muted">
@@ -468,6 +499,7 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
         stored
         fadeOut={mentorFade}
         onViewExpression={viewExpression}
+        hasRelated={hasRelated}
         slug={card?.slug ?? ""}
         episodeName={card?.episodeName ?? ""}
         sentenceText={card?.sentenceText ?? ""}

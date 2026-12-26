@@ -9,6 +9,7 @@ import { createPortal } from "react-dom"
 import { useEpisodeBySlug } from "@/components/EpisodesProvider"
 import ListenedLine from "@/components/ListenedLine"
 import PageState from "@/components/PageState"
+import PausedState, { useResumedReach } from "@/components/PausedState"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMayBeSignedIn } from "@/hooks/use-me"
@@ -59,12 +60,14 @@ const plural = (count: number, word: string) => (
 
 const NotesList = ({ actionsId }: { actionsId: string }) => {
   const go = useMayBeSignedIn()
-  const notes = useNotes(go).rows
+  const notesView = useNotes(go)
+  const notes = notesView.rows
   const listening = useListeningTotals(go)
   const completions = useCompletions(go)
   const episodes = useEpisodeBySlug()
   const actionsSlot = useSlot(actionsId)
-  const [pull, setPull] = useState<Reach | null>(null)
+  const [pulled, setPull] = useState<Reach | null>(null)
+  const pull = useResumedReach(pulled, notesView.reach)
   const warm = useWarm()
 
   useEffect(() => {
@@ -89,18 +92,21 @@ const NotesList = ({ actionsId }: { actionsId: string }) => {
 
   const notesKnown = notes.length > 0 || pull !== null
   const ready = notesKnown && listening.settled && completions.settled
-  const loading = !ready || (notes.length === 0 && pull === "unreachable")
+  const loading = !ready || (notes.length === 0 && (pull === "unreachable" || pull === "paused"))
 
   const body = !ready ? (
     <NotesSkeleton></NotesSkeleton>
   ) : notes.length === 0 ? (
-    pull === "unreachable" ? (
-      <div className="flex max-w-prose flex-col items-start gap-4">
-        <p role="alert" className="text-meta text-fg-muted">
-          Couldn&rsquo;t reach the server, so this page can&rsquo;t show your notes. Nothing is lost.
-        </p>
+    pull === "paused" ? (
+      <PausedState what="your notes can’t be shown"></PausedState>
+    ) : pull === "unreachable" ? (
+      <PageState
+        voice={warm.voice}
+        line="Couldn’t reach the server, so this page can’t show your notes."
+        sub="Nothing is lost."
+      >
         <Button onClick={retry}>Try again</Button>
-      </div>
+      </PageState>
     ) : (
       <PageState voice={warm.voice} line={warm.line("notesEmpty")} sub="Tap a line, then Save as note.">
         <Button render={<Link href="/" />}>Go to listen</Button>

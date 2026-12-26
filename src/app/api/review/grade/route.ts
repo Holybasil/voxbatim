@@ -4,7 +4,7 @@ import { chargeModelCall } from "@/lib/mentor-db"
 import { gradeTranslation } from "@/lib/mentor-model"
 import { streamResponse } from "@/lib/mentor-stream"
 import { modelCauseOf } from "@/lib/model-cause"
-import { failure, requireUser } from "@/lib/require-user"
+import { failure, requireUser, storageFailure, unavailable } from "@/lib/require-user"
 import type { GradeAnswer } from "@/lib/review-api"
 import { claimGrade, failGrade, finishGrade, gradingOf, readAttempt, readCardUnits, readOwnUnit } from "@/lib/review-db"
 import { type GradeRequest, parseGradeRequest } from "@/lib/review-grade"
@@ -97,8 +97,7 @@ export const POST = async (request: Request) => {
       return failure("fuse", 429)
     }
   } catch (error) {
-    console.error("review grade storage:", error)
-    return failure("storage unavailable", 503)
+    return unavailable("review grade storage", error)
   }
 
   return streamResponse(async send => {
@@ -131,8 +130,7 @@ export const POST = async (request: Request) => {
         payload: { status: "done", attemptId: input.attemptId, grading: result.value } satisfies GradeAnswer,
       })
     } catch (error) {
-      console.error("review grade storage:", error)
-      send({ type: "error", failure: "storage" })
+      send({ type: "error", ...(await storageFailure("review grade storage", error)) })
     }
   })
 }

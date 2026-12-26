@@ -38,7 +38,12 @@ export const listenedText = (facts: ListenedFacts): string | null => {
 
 export const MIN_LISTENING_SECONDS = 60
 
-export const listenedMinutes = (seconds: number): number => Math.floor(seconds / 60)
+export const listenedMinutes = (seconds: number): number => Math.round(seconds / 60)
+
+export const listenedMinutesLabel = (seconds: number): string => {
+  const minutes = listenedMinutes(seconds)
+  return minutes === 0 && seconds > 0 ? "<1" : String(minutes)
+}
 
 export const formatListened = (seconds: number): string => {
   const total = Math.max(0, Math.round(seconds))

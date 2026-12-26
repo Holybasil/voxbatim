@@ -1,7 +1,7 @@
 import { db } from "@/lib/db"
 import { parseGoal } from "@/lib/mentor-overview"
 import { writeGoal } from "@/lib/mentor-panel-db"
-import { requireUser } from "@/lib/require-user"
+import { requireUser, unavailable } from "@/lib/require-user"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -16,7 +16,6 @@ export const POST = async (request: Request) => {
   try {
     return Response.json({ goal: await writeGoal(db(), auth.userId, text) })
   } catch (error) {
-    console.error("mentor goal:", error)
-    return Response.json({ error: "storage unavailable" }, { status: 503 })
+    return unavailable("mentor goal", error)
   }
 }

@@ -1,7 +1,7 @@
 import { db } from "@/lib/db"
 import { isDayKey, isTimeZone } from "@/lib/records"
 import { readRecordsDay } from "@/lib/records-db"
-import { PRIVATE, requireUser } from "@/lib/require-user"
+import { PRIVATE, requireUser, unavailable } from "@/lib/require-user"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -20,7 +20,6 @@ export const POST = async (request: Request) => {
       headers: PRIVATE,
     })
   } catch (error) {
-    console.error("records day:", error)
-    return Response.json({ error: "storage unavailable" }, { status: 503 })
+    return unavailable("records day", error)
   }
 }

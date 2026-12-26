@@ -6,7 +6,13 @@ export const STREAM_TYPE = "application/x-ndjson"
 export type StreamLine =
   | { type: "delta"; text: string }
   | { type: "done"; payload: unknown }
-  | { type: "error"; failure: "model" | "storage"; cause?: ModelCause; question?: MentorMessage }
+  | {
+      type: "error"
+      failure: "model" | "storage" | "paused"
+      until?: string
+      cause?: ModelCause
+      question?: MentorMessage
+    }
 
 export const streamResponse = (run: (send: (line: StreamLine) => void) => Promise<void>) => {
   const encoder = new TextEncoder()
@@ -44,12 +50,17 @@ const isLine = (value: unknown): value is StreamLine => {
   const line = value as Record<string, unknown>
   if (line.type === "delta") return typeof line.text === "string"
   if (line.type === "done") return "payload" in line
-  return line.type === "error" && (line.failure === "model" || line.failure === "storage")
+  return line.type === "error" && (line.failure === "model" || line.failure === "storage" || line.failure === "paused")
 }
 
 const knownCause = (line: Exclude<StreamLine, { type: "delta" }>) => {
   if (line.type !== "error" || line.cause === undefined || isModelCause(line.cause)) return line
-  return { type: line.type, failure: line.failure, ...(line.question ? { question: line.question } : {}) }
+  return {
+    type: line.type,
+    failure: line.failure,
+    ...(line.until === undefined ? {} : { until: line.until }),
+    ...(line.question ? { question: line.question } : {}),
+  }
 }
 
 export const readStream = async (

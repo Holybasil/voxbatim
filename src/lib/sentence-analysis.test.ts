@@ -44,7 +44,12 @@ const analysis: Analysis = {
   confusables: [{ words: ["take off", "put on"], note_zh: "区别" }],
 }
 
-const reply: AskReply = { answer_zh: "回答", expressions: [expression], based_on: [] }
+const reply: AskReply = {
+  entries_to_give: [expression.surface],
+  answer_zh: "回答",
+  expressions: [expression],
+  based_on: [],
+}
 
 const keysOf = (schema: JsonSchema) => Object.keys(schema.properties ?? {}).sort()
 
@@ -61,6 +66,10 @@ describe("the schema and the TypeScript types", () => {
     expect(ANALYZE_SCHEMA.properties!.expressions.items!.properties!.pos.enum).toEqual(POS_VALUES)
     expect(ANALYZE_SCHEMA.properties!.expressions.items!.properties!.type.enum).toEqual(EXPRESSION_TYPES)
     expect(ASK_SCHEMA.properties!.expressions).toEqual(ANALYZE_SCHEMA.properties!.expressions)
+  })
+
+  it("has the follow-up answer list its entries before it writes the answer", () => {
+    expect(Object.keys(ASK_SCHEMA.properties!)).toEqual(["entries_to_give", "answer_zh", "expressions", "based_on"])
   })
 
   it("requires every field it declares", () => {

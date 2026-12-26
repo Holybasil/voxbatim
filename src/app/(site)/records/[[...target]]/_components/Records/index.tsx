@@ -5,16 +5,18 @@ import clsx from "clsx"
 import { usePathname } from "next/navigation"
 import { useQueryState } from "nuqs"
 
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useEffect, useLayoutEffect, useState } from "react"
 
 import { InlineBoundary } from "@/components/Boundary"
 import PageShell from "@/components/PageShell"
+import { useUnseenRecord } from "@/components/Records/RecordsDot"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMayBeSignedIn } from "@/hooks/use-me"
+import { pausedUntilOfError } from "@/lib/db-paused"
 import { SCROLL_ENTRY, replaceAddress } from "@/lib/entry-state"
 import { localDayKey } from "@/lib/finished-grid"
 import type { RecordsTarget } from "@/lib/records"
-import { defaultTarget, sameTarget, stepTargets, targetKey } from "@/lib/records-grid"
+import { calendarUnseen, defaultTarget, sameTarget, stepTargets, targetKey } from "@/lib/records-grid"
 import {
   RECORDS_TABS,
   type RecordsTab,
@@ -26,6 +28,7 @@ import {
 import { useRecordsCalendar, useToday } from "@/lib/records-sync"
 import { unitParams } from "@/lib/unit-params"
 import { type Reach, cachedUnit, pullUnits, useUnits } from "@/lib/units-sync"
+import { showRecord } from "@/stores/records-visit"
 
 import DatePicker from "./DatePicker"
 import RecordsBody, { type Step } from "./RecordsBody"
@@ -69,6 +72,11 @@ const Records = ({ unit }: { unit: string | null }) => {
   const unitPulled = useUnitPull(unit, useMayBeSignedIn())
   const remembered = useRememberedTab()
 
+  const { opens: early, unseen: earlyUnseen } = useUnseenRecord(today)
+  const claimed = unit === null ? claimedTarget(pathname, today) : null
+  const [landing, setLanding] = useState<{ target: RecordsTarget; fresh: boolean } | null>(null)
+  if (landing && claimed) setLanding(null)
+
   const saved = unitPulled ? units.find(row => row.id === unit) : cachedUnit(unitsView, unit)
   const unitPath = saved ? recordsPath({ kind: "day", day: localDayKey(new Date(saved.createdAt)) }, "saved") : null
   const fromUnit = data && unitPath ? targetFromPath(unitPath, data, today) : null
@@ -78,21 +86,26 @@ const Records = ({ unit }: { unit: string | null }) => {
     ? null
     : waiting
       ? (targetFromPath(pathname, data, today) ?? shown)
-      : (fromUnit ?? targetFromPath(pathname, data, today) ?? defaultTarget(data, today))
+      : (fromUnit ?? targetFromPath(pathname, data, today) ?? landing?.target ?? defaultTarget(data, today))
   if (target && !sameTarget(target, shown)) setShown(target)
   const bodyTarget = data
     ? target
     : unit === null
-      ? claimedTarget(pathname, today)
+      ? (claimed ?? early)
       : unitPath
         ? claimedTarget(unitPath, today)
         : null
+  const unseen = data ? calendarUnseen(data, today) : earlyUnseen
+  const fresh = unit === null && (landing ? landing.fresh : sameTarget(bodyTarget, unseen))
+  if (data && target && unit === null && !claimed && !landing) setLanding({ target, fresh })
   const calendarShown = waiting && !target ? undefined : data
-  const tab: RecordsTab = unit !== null ? "saved" : (tabFromPath(pathname) ?? remembered ?? "summary")
+  const tab: RecordsTab =
+    unit !== null ? "saved" : (tabFromPath(pathname) ?? (fresh ? "summary" : remembered) ?? "summary")
   const steps = target ? stepTargets(data, today, target) : null
   const labelWaits = bodyTarget === null && !failed && (!data || waiting)
   const [step, setStep] = useState<Step>(1)
-  const path = target ? recordsPath(target, tab) : !data && unit !== null ? unitPath : null
+  const waitingPath = unit !== null ? unitPath : !claimed && early ? recordsPath(early, tab) : null
+  const path = target ? recordsPath(target, tab) : data ? null : waitingPath
   const query = unit !== null ? `?unit=${encodeURIComponent(unit)}` : ""
 
   useEffect(() => {
@@ -100,6 +113,10 @@ const Records = ({ unit }: { unit: string | null }) => {
   }, [path, pathname, query])
 
   const ready = target !== null
+  useLayoutEffect(() => {
+    showRecord(bodyTarget, fresh, ready)
+  }, [bodyTarget, fresh, ready])
+
   useEffect(() => {
     if (ready) rememberTab(tab)
   }, [ready, tab])
@@ -165,6 +182,7 @@ const Records = ({ unit }: { unit: string | null }) => {
             calendar={calendarShown}
             today={today}
             failed={failed}
+            paused={pausedUntilOfError(calendar.error) !== null}
             onRetry={() => void calendar.refetch()}
             target={bodyTarget}
             tab={tab}

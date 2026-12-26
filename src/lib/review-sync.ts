@@ -1,6 +1,9 @@
 import { queryOptions, skipToken } from "@tanstack/react-query"
 
+import { markPaused, markReachable } from "@/stores/notices"
+
 import { isRecord } from "../../shared/guards.ts"
+import { pausedUntilOf } from "./db-paused"
 import { localDayKey, startOfLocalDay } from "./finished-grid"
 import { MentorError, post } from "./mentor-sync"
 import { json, recheckSession, request } from "./pull"
@@ -52,7 +55,9 @@ const isPlan = (value: unknown) =>
 const isToday = (value: unknown): value is TodayResponse =>
   isRecord(value) && (value.status === "preparing" || (value.status === "ready" && isPlan(value.plan)))
 
-export const todayKey = (sessionId: string) => ["review", "today", sessionId] as const
+export const REVIEW_TODAY_KEY = ["review", "today"] as const
+
+export const todayKey = (sessionId: string) => [...REVIEW_TODAY_KEY, sessionId] as const
 
 export const todayQuery = (day: DayBounds, enabled: boolean) =>
   queryOptions({
@@ -187,14 +192,16 @@ export const dayQuery = (sessionId: string | null) =>
     refetchInterval: query => (summaryWriting(query.state.data) ? PENDING_POLL_MS : false),
   })
 
-export type AnswerFailure = "signed-out" | "conflict" | "refused" | "unreachable"
+export type AnswerFailure = "signed-out" | "conflict" | "refused" | "paused" | "unreachable"
 
 export class AnswerError extends Error {
   readonly failure: AnswerFailure
+  readonly until: string | null
 
-  constructor(failure: AnswerFailure) {
+  constructor(failure: AnswerFailure, until: string | null = null) {
     super(failure)
     this.failure = failure
+    this.until = until
   }
 }
 
@@ -221,8 +228,13 @@ export const sendAnswer = async (body: unknown) => {
   }
   if (response.status === 409) throw new AnswerError("conflict")
   if (response.status === 400) throw new AnswerError("refused")
-  if (!response.ok) throw new AnswerError("unreachable")
   const value: unknown = await response.json().catch(() => null)
-  if (!isAnswerResult(value)) throw new AnswerError("unreachable")
+  const until = response.status === 503 ? pausedUntilOf(value) : null
+  if (until) {
+    markPaused(until)
+    throw new AnswerError("paused", until)
+  }
+  if (!response.ok || !isAnswerResult(value)) throw new AnswerError("unreachable")
+  markReachable()
   return value.card
 }

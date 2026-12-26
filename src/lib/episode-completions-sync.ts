@@ -11,6 +11,7 @@ import {
   json,
   pullRows,
   pullViewNow,
+  reachOf,
   request,
   rowsIn,
   usePullView,
@@ -33,10 +34,7 @@ export const completionForSlug = (slug: string) =>
 export const completionsView = () => pullViewNow<EpisodeCompletion>(getQueryClient(), COMPLETIONS_KEY)
 
 export const pullCompletions = (): Promise<Reach> =>
-  fetchFresh(getQueryClient(), completionsQuery).then(
-    pull => pull.reach,
-    () => "unreachable",
-  )
+  fetchFresh(getQueryClient(), completionsQuery).then(pull => pull.reach, reachOf)
 
 const holdPulls = () => getQueryClient().cancelQueries({ queryKey: COMPLETIONS_KEY })
 

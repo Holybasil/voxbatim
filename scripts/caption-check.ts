@@ -21,7 +21,7 @@ import {
   parseJudgeReply,
 } from "./lib/caption-judge.ts"
 import { type Support, type Verdict, decideLine, retextCommand } from "./lib/caption-verdict.ts"
-import { NO_TOKENS, type Tokens, addTokens, formatTokens, runClaude } from "./lib/claude-cli.ts"
+import { NO_TOKENS, type Tokens, addTokens, exitUnlessClaude, formatTokens, runClaude } from "./lib/claude-cli.ts"
 import { type CsvRow, readCsv } from "./lib/csv.ts"
 import { planRetext } from "./lib/retext.ts"
 import { detectSilence } from "./lib/silence.ts"
@@ -836,6 +836,7 @@ function printEpisode(result: EpisodeResult, diffOnly: boolean) {
 }
 
 const opts = parseArgs(process.argv.slice(2))
+if (!opts.diffOnly) exitUnlessClaude()
 const dir = mkdtempSync(join(tmpdir(), "caption-check-"))
 process.on("exit", () => rmSync(dir, { recursive: true, force: true }))
 

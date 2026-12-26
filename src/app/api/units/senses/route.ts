@@ -1,5 +1,5 @@
 import { db } from "@/lib/db"
-import { requireUser } from "@/lib/require-user"
+import { requireUser, unavailable } from "@/lib/require-user"
 import { judgeSenses } from "@/lib/sense-db"
 import { refuseNotSetUp } from "@/lib/set-up"
 
@@ -16,7 +16,6 @@ export const POST = async (request: Request) => {
     const outcome = await judgeSenses(db(), auth.userId, null)
     return Response.json(outcome, { status: outcome.fuse ? 429 : 200 })
   } catch (error) {
-    console.error("units senses:", error)
-    return Response.json({ error: "storage unavailable" }, { status: 503 })
+    return unavailable("units senses", error)
   }
 }

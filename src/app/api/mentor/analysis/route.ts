@@ -17,13 +17,14 @@ import {
   readAnalysis,
   readLearnerInputs,
   readMessages,
+  readPassedOver,
   refundModelCall,
   restoreUnreadableAnalysis,
 } from "@/lib/mentor-db"
 import { analyzeSentence } from "@/lib/mentor-model"
 import { streamResponse } from "@/lib/mentor-stream"
 import { utcDay } from "@/lib/model-fuse"
-import { failure, requireUser } from "@/lib/require-user"
+import { failure, requireUser, storageFailure, unavailable } from "@/lib/require-user"
 import {
   type Analysis,
   type AnalysisAnswer,
@@ -108,15 +109,21 @@ export const POST = async (request: Request) => {
     }
     charged = true
   } catch (error) {
-    console.error("mentor analysis storage:", error)
-    return failure("storage unavailable", 503)
+    return unavailable("mentor analysis storage", error)
   }
 
   let inputs: LearnerInputs | null = null
   let learner: LearnerContext | null = null
   try {
-    inputs = await readLearnerInputs(sql, auth.userId)
-    learner = buildLearnerContext({ slug: input.slug, sentence: input.sentenceText, ...inputs })
+    const [read, passedOver] = await Promise.all([
+      readLearnerInputs(sql, auth.userId),
+      readPassedOver(sql, auth.userId).catch((error: unknown) => {
+        console.error("mentor analysis passed over:", error)
+        return []
+      }),
+    ])
+    inputs = read
+    learner = buildLearnerContext({ slug: input.slug, sentence: input.sentenceText, ...inputs, passedOver })
   } catch (error) {
     console.error("mentor analysis learner context:", error)
   }
@@ -147,8 +154,7 @@ export const POST = async (request: Request) => {
       await finishAnalysis(sql, ref, analysis, result.model, consulted)
       send({ type: "done", payload: await answerFor(analysis, consulted, inputs) })
     } catch (error) {
-      console.error("mentor analysis storage:", error)
-      send({ type: "error", failure: "storage" })
+      send({ type: "error", ...(await storageFailure("mentor analysis storage", error)) })
     }
   })
 }

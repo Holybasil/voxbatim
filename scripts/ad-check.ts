@@ -6,6 +6,7 @@
  * Usage:
  *   node scripts/ad-check.ts <slug> [--captions source] [--audio <path>]
  *   node scripts/ad-check.ts <slug> --propose <first-last>[,<first-last>] [--mixed <line> …] [--captions source] [--audio <path>]
+ *   node scripts/ad-check.ts <slug> --propose <first[:Word]-last>[,…] --shipped [--mixed <line> …]
  *   node scripts/ad-check.ts <slug> --verdict none [--not-ad <line> …] [--apple-ok <n> …]
  *   node scripts/ad-check.ts <slug> --verdict cut
  *   node scripts/ad-check.ts <slug> --verdict left
@@ -20,6 +21,12 @@
  *   exactly those lines. Cleared: the retrim.ts command. With one or two seams failed, one command per
  *   of two combinations of cutting or keeping the line at each: the one keeping most (recommended) and
  *   the one cutting most; with three or more, or fewer than two that pass, no safe cut. Writes routine/runs/<slug>/ad-proposal.json.
+ * - --propose … --shipped is for an episode already shipped, cut before or not: it reads index.csv and
+ *   index.mp3 as they are now, judges each cut by what `retrim.ts --sponsors` would do with it (the
+ *   lines either side kept as they read, the lines between removed whole), and writes
+ *   routine/runs/<slug>/ad-sponsors.json (ad-sponsors-<n>.json per combination when it offers two)
+ *   for `retrim.ts --sponsors`. A range may start at a word inside its first line, `545:This-551`;
+ *   that line is cut at the word's time in index.words.json and keeps the words before it.
  * - --captions source reads index.source.vtt instead of index.csv, and --audio another file than
  *   index.mp3, to measure shipped episodes; with either, --propose writes nothing.
  * - --verdict scans again and writes routine/runs/<slug>/ad-check.json, with index.mp3's duration and
@@ -30,17 +37,19 @@
  *
  * Exits non-zero, writing nothing, when a file it needs is missing or unreadable, or a verdict is refused.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import {
   AD_CHECK_FILE,
   AD_PROPOSAL_FILE,
+  AD_SPONSORS_FILE,
   type AppleAd,
   CAN_CUT,
   EDGE_SILENCE_MAX_SECONDS,
   NO_SAFE_CUT,
   type Proposal,
+  type Range,
   TWO_CUTS,
   appleAds,
   audioFingerprint,
@@ -56,6 +65,9 @@ import {
   placeSeams,
   proposalPlan,
   scanLines,
+  shippedJoins,
+  shippedSimulator,
+  splitAtWords,
   unplacedAppleAds,
   verdictProblems,
 } from "./lib/ad-check.ts"
@@ -202,9 +214,107 @@ function sourceCues() {
   return attempt(`Could not read ${sourcePath}`, () => parseVtt(readFileSync(sourcePath, "utf-8")))
 }
 
+function logRanges(
+  lines: readonly Cue[],
+  ranges: readonly Range[],
+  cuts: readonly (Span | undefined)[],
+  seams: ReturnType<typeof placeSeams>["seams"],
+  name: (i: number) => string,
+) {
+  ranges.forEach((r, k) => {
+    const cut = cuts[k]
+    log(`\n${name(r.first)} – ${name(r.last)} (${clock(lines[r.first].start)}–${clock(lines[r.last].end)})`)
+    if (cut) log(`  cut ${cut[0].toFixed(3)}–${cut[1].toFixed(3)}s (${(cut[1] - cut[0]).toFixed(1)}s)`)
+    for (const s of seams.filter(x => x.cut === k))
+      log(
+        s.at === null
+          ? `  ${s.edge} seam found no pause, left on the caption boundary at ${s.boundary.toFixed(2)}s: ${s.reason}`
+          : `  ${s.edge} seam ${s.boundary.toFixed(2)} → ${s.at.toFixed(2)}s, in the pause at ${s.silence[0].toFixed(2)}–${s.silence[1].toFixed(2)}s (${s.level}), between «${s.between[0]}» and «${s.between[1]}»`,
+      )
+    log("  Captions it removes:")
+    for (let i = r.first; i <= r.last; i++) log(`    ${name(i)} ${clock(lines[i].start)} «${lines[i].text}»`)
+  })
+}
+
 const retrimCuts = (cuts: readonly Span[]) => cuts.map(([s, e]) => `--cut ${s.toFixed(3)}-${e.toFixed(3)}`).join(" ")
 
+function proposeShipped() {
+  if (!existsSync(MODEL_PATH)) die(`Missing the whisper model ${MODEL_PATH}`)
+  const rows = readCsv(join(dir, "index.csv"))
+  const wordsPath = join(dir, "index.words.json")
+  const words = existsSync(wordsPath) ? readJson(wordsPath) : null
+  const split = attempt("Bad --propose", () => splitAtWords(lines, parseRanges(args.propose!, lines.length), words))
+  const { ranges } = split
+  const name = (j: number) => {
+    const o = split.origin[j]
+    return `line ${o.line + 1}${o.part === "before" ? " (first part)" : o.part === "after" ? " (second part)" : ""}`
+  }
+  const isEdge = (j: number) => ranges.some(r => r.first === j || r.last === j)
+  const mixed = new Set(
+    args.mixed.map(m => {
+      const j = split.origin.findIndex((o, j) => o.line === m - 1 && isEdge(j))
+      if (j === -1) die(`--mixed ${m} is not the first or last line of a range`)
+      return j
+    }),
+  )
+  const appleMixed = new Set(apple ? mixedByApple(split.lines, ranges, apple.sentences) : [])
+  const simulate = shippedSimulator(rows, split)
+
+  const plan = proposalPlan(split.lines, ranges, duration)
+  const placed = placeSeams(plan, window => measureWindow(audioPath, window, { levels: PAUSE_LEVELS }))
+  const judged = judgeProposal({
+    lines: split.lines,
+    cues: [],
+    ranges,
+    placed,
+    mixed,
+    appleMixed,
+    duration,
+    simulate,
+    tool: "retrim.ts --sponsors",
+    name,
+  })
+
+  log(
+    `▸ ${slug} (shipped, on index.csv as it is now): ${ranges.map(r => `${name(r.first)} – ${name(r.last)}`).join(", ")} as the ads`,
+  )
+  logRanges(split.lines, ranges, judged.cuts, placed.seams, name)
+
+  const plans =
+    judged.verdict === CAN_CUT
+      ? [{ cuts: judged.cuts, keeps: [] as number[], label: "" }]
+      : judged.plans.map((p, i) => ({
+          ...p,
+          label: `Cut ${i + 1}${p.recommended ? " (recommended: leaves ad words in rather than cut episode words)" : ""}`,
+        }))
+  log(`\nBar: ${judged.verdict === CAN_CUT ? CAN_CUT : "not cleared"}`)
+  if (judged.verdict !== CAN_CUT) for (const r of judged.reasons) log(`  ${r}`)
+  mkdirSync(runDir, { recursive: true })
+  for (const f of readdirSync(runDir)) if (/^ad-sponsors(-\d+)?\.json$/.test(f)) rmSync(join(runDir, f))
+  const audio = fingerprint(mp3Path)
+  plans.forEach((p, i) => {
+    const file = join(
+      runDir,
+      plans.length === 1 ? AD_SPONSORS_FILE : AD_SPONSORS_FILE.replace(".json", `-${i + 1}.json`),
+    )
+    const joins = shippedJoins(split, p.cuts, p.keeps)
+    const segments = joins.map((join, k) => ({
+      lines: [name(ranges[k].first), name(ranges[k].last)],
+      cut: join.cut,
+      join,
+    }))
+    writeFileSync(
+      file,
+      `${JSON.stringify({ slug, writtenBy: "ad-check.ts --propose --shipped", audio, segments }, null, 2)}\n`,
+    )
+    if (p.label) log(`\n  ${p.label}`)
+    log(`  node scripts/retrim.ts ${slug} --sponsors ${file} --dry-run`)
+  })
+  if (judged.verdict !== CAN_CUT) log(`\n${judged.verdict === TWO_CUTS ? TWO_CUTS : NO_SAFE_CUT}`)
+}
+
 function propose() {
+  if (args.shipped) return proposeShipped()
   const overridden = args.captions !== "csv" || Boolean(args.audio)
   if (meta.adCuts?.length && !args.audio)
     die(
@@ -225,19 +335,7 @@ function propose() {
   const judged = judgeProposal({ lines, cues, ranges, placed, mixed, appleMixed, duration })
 
   log(`▸ ${slug}: ${ranges.map(r => `lines ${r.first + 1}–${r.last + 1}`).join(", ")} as the ads`)
-  ranges.forEach((r, k) => {
-    const cut = judged.cuts[k]
-    log(`\nLines ${r.first + 1}–${r.last + 1} (${clock(lines[r.first].start)}–${clock(lines[r.last].end)})`)
-    if (cut) log(`  cut ${cut[0].toFixed(3)}–${cut[1].toFixed(3)}s (${(cut[1] - cut[0]).toFixed(1)}s)`)
-    for (const s of placed.seams.filter(x => x.cut === k))
-      log(
-        s.at === null
-          ? `  ${s.edge} seam found no pause, left on the caption boundary at ${s.boundary.toFixed(2)}s: ${s.reason}`
-          : `  ${s.edge} seam ${s.boundary.toFixed(2)} → ${s.at.toFixed(2)}s, in the pause at ${s.silence[0].toFixed(2)}–${s.silence[1].toFixed(2)}s (${s.level}), between «${s.between[0]}» and «${s.between[1]}»`,
-      )
-    log("  Captions it removes:")
-    for (let i = r.first; i <= r.last; i++) log(`    line ${i + 1} ${clock(lines[i].start)} «${lines[i].text}»`)
-  })
+  logRanges(lines, ranges, judged.cuts, placed.seams, i => `line ${i + 1}`)
 
   log("")
   if (judged.verdict === CAN_CUT) {

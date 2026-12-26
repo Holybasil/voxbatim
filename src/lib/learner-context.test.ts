@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import {
   type ContextUnit,
+  basedOnLabels,
   buildLearnerContext,
   consultedFrom,
   learnerDayKey,
   parseConsulted,
+  passedOverFrom,
   relatedRecords,
   resolveSavedBefore,
 } from "./learner-context"
@@ -66,6 +68,27 @@ describe("buildLearnerContext", () => {
     ])
   })
 
+  it("lists every expression passed over, whether or not it appears in the sentence", () => {
+    const context = buildLearnerContext({
+      ...base,
+      sentence: "Nothing saved here.",
+      links: [],
+      passedOver: [
+        { lemmaKey: "be like", times: 8 },
+        { lemmaKey: "prep for", times: 3 },
+      ],
+    })
+    expect(context.block).toBe(
+      "<passed_over>\n“be like” — given on 8 sentences, not saved\n“prep for” — given on 3 sentences, not saved\n</passed_over>",
+    )
+    expect(context.candidates).toEqual([])
+  })
+
+  it("puts the passed-over list after what was saved", () => {
+    const block = buildLearnerContext({ ...base, passedOver: [{ lemmaKey: "be like", times: 3 }] }).block!
+    expect(block.indexOf("</saved_before_candidates>")).toBeLessThan(block.indexOf("<passed_over>"))
+  })
+
   it("returns no block when there is nothing to say", () => {
     expect(buildLearnerContext({ ...base, sentence: "Nothing saved here.", links: [] }).block).toBeNull()
   })
@@ -111,6 +134,16 @@ describe("consultedFrom", () => {
       ],
       basedOn: ["pick up (learned)"],
     })
+  })
+
+  it("maps a based_on id the model wrote without its prefix", () => {
+    const labels = new Map([["unit:7f3c2a10-0000-4000-8000-000000000001", "get across (saved Dec 3)"]])
+    expect(
+      consultedFrom(
+        { block: "", candidates: [], labels },
+        { saved_before: [], based_on: ["7f3c2a10-0000-4000-8000-000000000001"] },
+      ),
+    ).toEqual({ savedBefore: [], basedOn: ["get across (saved Dec 3)"] })
   })
 
   it("returns null when the model consulted nothing", () => {
@@ -201,5 +234,66 @@ describe("learnerDayKey", () => {
   it("dates by UTC+8, so a save before 08:00 there is not the day before", () => {
     expect(learnerDayKey("2026-11-11T17:00:00.000Z")).toBe("2026-11-12")
     expect(learnerDayKey("2026-11-12T15:59:00.000Z")).toBe("2026-11-12")
+  })
+})
+
+describe("basedOnLabels", () => {
+  const labels = new Map([
+    ["profile:28b3cfaf-0000-4000-8000-000000000002", "Expression confusion"],
+    ["resave:7f3c2a10-0000-4000-8000-000000000001", "get across (saved again Dec 3)"],
+    ["unit:7f3c2a10-0000-4000-8000-000000000001", "get across"],
+    ["unit:9a1b2c3d-0000-4000-8000-000000000003", "pick on"],
+    ["sense:pick up#1", "pick up (learned)"],
+  ])
+
+  it("matches a bare id to the record it was stripped from", () => {
+    expect(
+      basedOnLabels(["28b3cfaf-0000-4000-8000-000000000002", "9a1b2c3d-0000-4000-8000-000000000003"], labels),
+    ).toEqual(["Expression confusion", "pick on"])
+  })
+
+  it("prefers the exact id, and a bare id takes the first record that shares it", () => {
+    expect(basedOnLabels(["unit:7f3c2a10-0000-4000-8000-000000000001"], labels)).toEqual(["get across"])
+    expect(basedOnLabels(["7f3c2a10-0000-4000-8000-000000000001"], labels)).toEqual(["get across (saved again Dec 3)"])
+  })
+
+  it("drops unknown ids, keeps each label once and at most four", () => {
+    expect(
+      basedOnLabels(
+        [
+          "made-up",
+          "sense:pick up#1",
+          "profile:28b3cfaf-0000-4000-8000-000000000002",
+          "28b3cfaf-0000-4000-8000-000000000002",
+          "unit:9a1b2c3d-0000-4000-8000-000000000003",
+          "unit:7f3c2a10-0000-4000-8000-000000000001",
+          "resave:7f3c2a10-0000-4000-8000-000000000001",
+        ],
+        labels,
+      ),
+    ).toEqual(["pick up (learned)", "Expression confusion", "pick on", "get across"])
+  })
+})
+
+describe("passedOverFrom", () => {
+  it("lists an expression given on three sentences and not saved, most given first", () => {
+    const sentences = [
+      ["be like", "prep for sth", "take-home"],
+      ["Be like", "prep for", "take-home"],
+      ["sb be like", "prep for"],
+      ["be like"],
+    ]
+    expect(passedOverFrom(sentences, new Set())).toEqual([
+      { lemmaKey: "be like", times: 4 },
+      { lemmaKey: "prep for", times: 3 },
+    ])
+  })
+
+  it("leaves out an expression that is saved now", () => {
+    expect(passedOverFrom([["be like"], ["be like"], ["be like"]], new Set(["be like"]))).toEqual([])
+  })
+
+  it("counts a sentence once even when its analysis gave the expression twice", () => {
+    expect(passedOverFrom([["be like", "Be like"], ["be like"]], new Set())).toEqual([])
   })
 })

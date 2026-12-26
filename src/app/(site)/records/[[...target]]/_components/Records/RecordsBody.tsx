@@ -9,6 +9,7 @@ import Link from "next/link"
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react"
 
 import PageState from "@/components/PageState"
+import PausedState from "@/components/PausedState"
 import { Button } from "@/components/ui/button"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { useWarm } from "@/hooks/use-warm"
@@ -46,6 +47,7 @@ interface RecordsBodyProps {
   calendar: RecordsCalendar | undefined
   today: string
   failed: boolean
+  paused: boolean
   onRetry: () => void
   target: RecordsTarget | null
   tab: RecordsTab
@@ -60,6 +62,7 @@ const RecordsBody = ({
   calendar,
   today,
   failed,
+  paused,
   onRetry,
   target,
   tab,
@@ -94,14 +97,7 @@ const RecordsBody = ({
 
   let content: ReactNode
   if (failed) {
-    content = (
-      <div className="flex flex-col items-start gap-3">
-        <p role="alert" className="text-meta text-fg-muted">
-          Couldn&rsquo;t load your records
-        </p>
-        <Button onClick={onRetry}>Try again</Button>
-      </div>
-    )
+    content = <LoadFailed tab={tab} paused={paused} onRetry={onRetry}></LoadFailed>
   } else if (!target) {
     content = calendar ? <NoRecords empty={hasNoRecords(calendar)}></NoRecords> : <TabSkeleton tab={tab}></TabSkeleton>
   } else {
@@ -128,6 +124,24 @@ const RecordsBody = ({
         {calendar && target && <SeenWriter target={target} since={opened}></SeenWriter>}
       </RecordsExpression>
     </div>
+  )
+}
+
+const LoadFailed = ({ tab, paused, onRetry }: { tab: RecordsTab; paused: boolean; onRetry: () => void }) => {
+  const warm = useWarm()
+  const saved = tab === "saved"
+  if (paused)
+    return <PausedState what={saved ? "what you’ve saved can’t be shown" : "your records can’t be shown"}></PausedState>
+  return (
+    <PageState
+      voice={warm.voice}
+      line={
+        saved ? "Couldn’t reach the server, so this page can’t show what you’ve saved." : "Couldn’t load your records"
+      }
+      sub={saved ? "Nothing is lost. It lives in the database, not in this browser." : undefined}
+    >
+      <Button onClick={onRetry}>Try again</Button>
+    </PageState>
   )
 }
 

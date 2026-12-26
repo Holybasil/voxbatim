@@ -11,6 +11,7 @@
  *   misclassifies body text as ads. Trigram containment is insensitive to that noise, while ad copy
  *   is entirely absent from the master and scores near 0 — the two classes separate cleanly.
  */
+import { splitWords } from "./align-words.ts"
 import type { Span } from "./silence.ts"
 import {
   type Cue,
@@ -327,6 +328,16 @@ const mergeTouching = (ranges: readonly Span[]) =>
       return out
     }, [])
 
+const wordCount = (text: string) => splitWords(text).length
+
+export function keptPart(line: string, kept: string): "whole" | "before" | "after" | null {
+  if (kept === line) return "whole"
+  if (!kept.trim() || kept !== kept.trim()) return null
+  if (line.startsWith(kept) && /\s/.test(line[kept.length])) return "before"
+  if (line.endsWith(kept) && /\s/.test(line[line.length - kept.length - 1])) return "after"
+  return null
+}
+
 function joinPlan(
   joins: readonly CutJoin[],
   sentences: readonly Sentence[],
@@ -342,6 +353,16 @@ function joinPlan(
     const [s, e] = cut
     if (!sorted.some(([a, b]) => a === s && b === e)) throw new Error(`Join ${s}-${e} is not one of the cuts`)
     const seam = ms(s)
+    for (const [side, name] of [
+      [before, "before"],
+      [after, "after"],
+    ] as const) {
+      if (!side) continue
+      if (!sentences[side.line]) throw new Error(`The sentence ${name}, line ${side.line + 1}, is past the captions`)
+      const part = keptPart(sentences[side.line].text, side.text)
+      if (part !== "whole" && part !== name)
+        throw new Error(`The sentence ${name}, ${quote(side.line)}, does not read «${side.text}»`)
+    }
     if (before) {
       if (timestampToSeconds(sentences[before.line].startTime) >= s)
         throw new Error(`The sentence before, ${quote(before.line)}, starts inside the cut ${s}-${e}`)
@@ -391,7 +412,7 @@ function rebuildWords(
     delete next.repeats[t]
     delete next.apple[t]
     const said = kept.filter(k => k.text === t)
-    const entries = said.map((k): MovedEntry => (k.retexted ? { offsets: null, apple: false } : moved(k)))
+    const entries = said.map(moved)
     if (said.length === 1) {
       if (entries[0].offsets) next.words[t] = entries[0].offsets
       if (entries[0].apple) next.apple[t] = true
@@ -486,10 +507,21 @@ export function cutTrimmed({
     const repeated = words!.repeats?.[line.original]
     const offsets = repeated ? (repeated[line.k] ?? null) : (words!.words?.[line.original] ?? null)
     const apple = words!.apple?.[line.original]
-    return {
+    const entry = {
       offsets: offsets && moveOffsets(offsets, line),
       apple: repeated ? Array.isArray(apple) && apple.includes(line.k) : apple === true,
     }
+    if (!line.retexted) return entry
+    const part = keptPart(line.original, line.text)
+    const count = wordCount(line.text)
+    if (!offsets || offsets.length !== wordCount(line.original) || (part !== "before" && part !== "after"))
+      return { offsets: null, apple: false }
+    const keptAt = (list: readonly number[]) => (part === "before" ? list.slice(0, count) : list.slice(-count))
+    const cutAway = keptAt(offsets).some(o => {
+      const t = starts[line.i] + o / 1000
+      return sorted.some(([s, e]) => t > s && t < e)
+    })
+    return cutAway ? { offsets: null, apple: false } : { offsets: keptAt(entry.offsets!), apple: entry.apple }
   }
   const nextWords = movedWords && affected.size ? rebuildWords(movedWords, kept, affected, movedEntry) : movedWords
 

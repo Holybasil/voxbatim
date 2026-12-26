@@ -24,7 +24,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { TRANSCRIPT_FILE, parseTtml, servedWords } from "./lib/apple-transcript.ts"
+import { TRANSCRIPT_FILE, appleOnOurClock, parseTtml } from "./lib/apple-transcript.ts"
 import { readCsv, writeCsv } from "./lib/csv.ts"
 import { largeMoveLine, largeMoves, retimeCaptions } from "./lib/retime-captions.ts"
 import { timestampToSeconds } from "./lib/vtt-to-sentences.ts"
@@ -96,7 +96,7 @@ if (result.moves.length) {
 
   const applePath = join(dir, TRANSCRIPT_FILE)
   const apple = existsSync(applePath)
-    ? servedWords(parseTtml(readFileSync(applePath, "utf-8")), meta.adCuts ?? [])
+    ? appleOnOurClock(parseTtml(readFileSync(applePath, "utf-8")), meta, { rows: sentences, perRow }).words
     : null
   for (const m of largeMoves(biggest, apple)) log(largeMoveLine(m))
 }

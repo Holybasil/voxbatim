@@ -1,5 +1,5 @@
 import { normalizeSelectedText } from "../../shared/selection.ts"
-import { type Expression, type PlacedExpression, enrichOf, placeExpressions } from "./sentence-analysis"
+import { type Expression, type PlacedExpression, enrichOf, lemmaOf, placeExpressions } from "./sentence-analysis"
 import { type Unit, type UnitEnrich } from "./units-store"
 
 export interface ReplySource {
@@ -14,7 +14,7 @@ export interface CardSources {
 
 type SavedCard = Pick<Unit, "selectedText" | "contentSource">
 
-export type CardState = "unsaved" | "saved" | "updatable" | "revision"
+export type CardState = "unsaved" | "saved" | "updatable" | "revision" | "superseded"
 
 const sameSpan = (expression: PlacedExpression, selectedText: string | null) =>
   selectedText !== null && normalizeSelectedText(expression.span) === selectedText
@@ -22,13 +22,26 @@ const sameSpan = (expression: PlacedExpression, selectedText: string | null) =>
 const inReply = (reply: ReplySource | undefined, selectedText: string | null) =>
   reply?.expressions.find(expression => sameSpan(expression, selectedText)) ?? null
 
+const newestWith = (sources: CardSources, selectedText: string | null) =>
+  sources.repliesNewestFirst.find(reply => inReply(reply, selectedText))?.id ?? null
+
+const inAnalysis = (sources: CardSources, selectedText: string | null) =>
+  sources.analysis.some(expression => sameSpan(expression, selectedText))
+
+const earlierWith = (sources: CardSources, source: string, selectedText: string | null): string | null => {
+  const at = sources.repliesNewestFirst.findIndex(reply => reply.id === source)
+  const earlier = sources.repliesNewestFirst.slice(at + 1).find(reply => inReply(reply, selectedText))
+  if (earlier) return earlier.id
+  return inAnalysis(sources, selectedText) ? "" : null
+}
+
 export const effectiveSource = (unit: SavedCard, sources: CardSources): string | null => {
   if (unit.contentSource !== "") {
     const chosen = sources.repliesNewestFirst.find(reply => reply.id === unit.contentSource)
     if (inReply(chosen, unit.selectedText)) return unit.contentSource
   }
-  if (sources.analysis.some(expression => sameSpan(expression, unit.selectedText))) return ""
-  return sources.repliesNewestFirst.find(reply => inReply(reply, unit.selectedText))?.id ?? null
+  if (inAnalysis(sources, unit.selectedText)) return ""
+  return newestWith(sources, unit.selectedText)
 }
 
 export const expressionAt = (
@@ -55,12 +68,27 @@ export const cardState = (
   span: string,
 ): CardState => {
   if (!unit) {
-    const revisesAnalysis = sources.analysis.some(expression => sameSpan(expression, normalizeSelectedText(span)))
-    return source !== null && revisesAnalysis ? "revision" : "unsaved"
+    const selectedText = normalizeSelectedText(span)
+    if (source === null || newestWith(sources, selectedText) !== source) return "unsaved"
+    return earlierWith(sources, source, selectedText) === null ? "unsaved" : "revision"
   }
   if (source === null || !unit.enrich) return "saved"
-  if (!sources.analysis.some(expression => sameSpan(expression, unit.selectedText))) return "saved"
-  return effectiveSource(unit, sources) === source ? "saved" : "updatable"
+  const used = effectiveSource(unit, sources)
+  if (used === null) return "saved"
+  if (used !== source) return newestWith(sources, unit.selectedText) === source ? "updatable" : "superseded"
+  const expression = expressionAt(sources, source, unit.selectedText)
+  return expression && revisionLemma(unit.enrich, expression).lemmaKey !== unit.enrich.lemmaKey ? "updatable" : "saved"
+}
+
+export const diffBase = (
+  unit: SavedCard | undefined,
+  source: string,
+  sources: CardSources,
+  span: string,
+): string | null => {
+  const selectedText = unit?.selectedText ?? normalizeSelectedText(span)
+  if (inAnalysis(sources, selectedText)) return ""
+  return unit ? effectiveSource(unit, sources) : earlierWith(sources, source, selectedText)
 }
 
 export const sourcesOf = (
@@ -95,10 +123,27 @@ export const sourceExpression = (
 
 export const senseOf = (expression: Pick<Expression, "sense_zh">) => expression.sense_zh.trim().slice(0, 200)
 
-export const revisionEnrich = (sources: CardSources, span: string, revision: Expression): UnitEnrich | null => {
-  const original = expressionAt(sources, "", normalizeSelectedText(span))
-  const enrich = original ? enrichOf(original) : null
-  return enrich ? { ...enrich, senseZh: senseOf(revision) } : null
+export const revisionLemma = (
+  stored: Pick<UnitEnrich, "lemmaKey" | "lemmaDisplay"> | null,
+  revision: Pick<Expression, "lemma">,
+) => {
+  const saved = { lemmaKey: stored?.lemmaKey ?? "", lemmaDisplay: stored?.lemmaDisplay ?? "" }
+  const revised = lemmaOf(revision)
+  if (!revised) return saved
+  const sameText = revised.lemmaDisplay.toLowerCase() === saved.lemmaDisplay.toLowerCase()
+  return revised.lemmaKey === saved.lemmaKey && sameText ? saved : revised
+}
+
+export const revisionEnrich = (
+  sources: CardSources,
+  span: string,
+  revision: Expression,
+  source: string,
+): UnitEnrich | null => {
+  const base = diffBase(undefined, source, sources, span)
+  const original = base === null ? null : expressionAt(sources, base, normalizeSelectedText(span))
+  const enrich = enrichOf(original ?? revision)
+  return enrich ? { ...enrich, ...revisionLemma(enrich, revision), senseZh: senseOf(revision) } : null
 }
 
 export const bareExpression = ({

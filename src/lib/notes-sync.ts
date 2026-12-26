@@ -16,10 +16,7 @@ export const notesQuery = queryOptions<Pull<KnowledgeNote>>({
 export const useNotes = (enabled = true) => usePullView({ ...notesQuery, enabled })
 
 export const pullNotes = (): Promise<Reach> =>
-  fetchFresh(getQueryClient(), notesQuery).then(
-    pull => pull.reach,
-    () => "unreachable",
-  )
+  fetchFresh(getQueryClient(), notesQuery).then(pull => pull.reach, reachOf)
 
 const SCOPE = { id: "notes" }
 

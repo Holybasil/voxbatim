@@ -1,4 +1,5 @@
 import { LEARNER_ZONE, dayKey } from "../../shared/day.ts"
+import { lemmaKey } from "../../shared/lemma-key.ts"
 import { WEAKNESS_NAMES, type Weakness } from "../../shared/weakness.ts"
 import { containsForm } from "./library-search"
 import type { Tier } from "./review-history"
@@ -73,6 +74,24 @@ const tierText = (tier: Tier | undefined) => tier ?? "not in review yet"
 
 const quote = (text: string) => `“${text}”`
 
+const PASSED_OVER_TIMES = 3
+
+interface PassedOver {
+  lemmaKey: string
+  times: number
+}
+
+export const passedOverFrom = (sentences: readonly (readonly string[])[], saved: ReadonlySet<string>): PassedOver[] => {
+  const times = new Map<string, number>()
+  for (const lemmas of sentences)
+    for (const key of new Set(lemmas.map(lemmaKey)))
+      if (key !== "" && !saved.has(key)) times.set(key, (times.get(key) ?? 0) + 1)
+  return [...times]
+    .filter(([, count]) => count >= PASSED_OVER_TIMES)
+    .map(([key, count]) => ({ lemmaKey: key, times: count }))
+    .sort((a, b) => b.times - a.times || a.lemmaKey.localeCompare(b.lemmaKey))
+}
+
 export const buildLearnerContext = (input: {
   slug: string
   sentence: string
@@ -80,6 +99,7 @@ export const buildLearnerContext = (input: {
   tiers: ReadonlyMap<string, Tier>
   profile: readonly ContextProfile[]
   links: readonly ContextLink[]
+  passedOver?: readonly PassedOver[]
 }): LearnerContext => {
   const labels = new Map<string, string>()
   const bySense = new Map<string, ContextUnit[]>()
@@ -146,6 +166,9 @@ export const buildLearnerContext = (input: {
     candidateLines.length > 0
       ? `<saved_before_candidates>\n${candidateLines.join("\n")}\n</saved_before_candidates>`
       : "",
+    input.passedOver?.length
+      ? `<passed_over>\n${input.passedOver.map(entry => `${quote(entry.lemmaKey)} — given on ${entry.times} sentences, not saved`).join("\n")}\n</passed_over>`
+      : "",
   ].filter(section => section !== "")
 
   return { block: sections.length > 0 ? sections.join("\n") : null, candidates, labels }
@@ -180,6 +203,14 @@ export const relatedRecords = (
   return { records, labels }
 }
 
+const unprefixed = (id: string) => id.slice(id.indexOf(":") + 1)
+
+export const basedOnLabels = (ids: readonly string[], labels: ReadonlyMap<string, string>) => {
+  const byBareId = new Map<string, string>()
+  for (const [id, label] of labels) if (!byBareId.has(unprefixed(id))) byBareId.set(unprefixed(id), label)
+  return [...new Set(ids.flatMap(id => labels.get(id) ?? byBareId.get(id) ?? []))].slice(0, MAX_BASED_ON)
+}
+
 export const consultedFrom = (
   context: LearnerContext,
   answer: { saved_before: { id: string; relation: string }[]; based_on: string[] },
@@ -197,8 +228,7 @@ export const consultedFrom = (
     savedBefore.push({ unitId: candidate.unitId, relation })
     if (savedBefore.length >= MAX_SAVED_BEFORE) break
   }
-  const basedOn = [...new Set(answer.based_on.flatMap(id => (context.labels.has(id) ? [context.labels.get(id)!] : [])))]
-  const consulted = { savedBefore, basedOn: basedOn.slice(0, MAX_BASED_ON) }
+  const consulted = { savedBefore, basedOn: basedOnLabels(answer.based_on, context.labels) }
   return consulted.savedBefore.length === 0 && consulted.basedOn.length === 0 ? null : consulted
 }
 

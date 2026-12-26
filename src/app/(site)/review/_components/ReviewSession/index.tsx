@@ -10,10 +10,12 @@ import { useEffect, useEffectEvent, useMemo, useState } from "react"
 
 import { CENTERED_STATE } from "@/components/CenteredState"
 import PageState, { PageStateContent } from "@/components/PageState"
+import PausedState from "@/components/PausedState"
 import { Button } from "@/components/ui/button"
 import { PageSpinner } from "@/components/ui/page-spinner"
 import { useMayBeSignedIn, useMe } from "@/hooks/use-me"
 import { useWarm } from "@/hooks/use-warm"
+import { pausedUntilOfError } from "@/lib/db-paused"
 import { loadEpisodeAssets } from "@/lib/episode-assets"
 import { type ReviewCard, reviewAnswer, reviewCard } from "@/lib/mentor-page-context"
 import { SignedOut } from "@/lib/pull"
@@ -45,6 +47,7 @@ import {
 } from "@/lib/review-store"
 import { localDay, todayQuery } from "@/lib/review-sync"
 import { signInHref } from "@/lib/sign-in-href"
+import { useNotices } from "@/stores/notices"
 import { usePageContext } from "@/stores/page-context"
 
 import NextSteps from "../NextSteps"
@@ -54,7 +57,7 @@ import TodayCounts from "../TodayCounts"
 
 const TICK_MS = 15_000
 
-const STOP_TEXT: Record<GradingStop, string> = {
+const STOP_TEXT: Record<Exclude<GradingStop, "paused">, string> = {
   offline: "You’re offline",
   unreachable: "Couldn’t reach the server",
   "signed-out": "You’re signed out",
@@ -131,6 +134,8 @@ const ReviewSession = () => {
   const me = useMe()
   const mentor = me.status === "signed-in"
   const warm = useWarm()
+  const storePaused = useNotices(state => state.paused)
+  const writesPaused = writes.some(write => write.failure === "paused")
 
   useEffect(
     () => () => {
@@ -167,7 +172,17 @@ const ReviewSession = () => {
   const current = session && session.sessionId === day.sessionId ? currentItem(session, now) : null
   const question = current ? questionOf(current) : null
   const shownId = current?.attemptId ?? null
-  const stop = current ? gradingStopOf(grading) : null
+  const gradingStop = current ? gradingStopOf(grading) : null
+  const stop: GradingStop | null = writesPaused ? "paused" : gradingStop
+
+  const resume = useEffectEvent(() => {
+    if (writesPaused) retryWrites()
+    if (gradingStop === "paused") tryGradingAgain(shownId)
+  })
+
+  useEffect(() => {
+    if (!storePaused) resume()
+  }, [storePaused])
 
   useEffect(() => {
     if (shownId) holdCurrent(shownId)
@@ -204,16 +219,12 @@ const ReviewSession = () => {
     if (next?.sentence?.slug) void loadEpisodeAssets(next.sentence.slug)
   }, [session, current])
 
-  const unreachable = (
-    <div className="max-w-prose">
-      <p role="alert" className="text-meta text-fg-muted">
-        Couldn&rsquo;t reach the server, so today&rsquo;s review can&rsquo;t be prepared. Nothing is lost.
-      </p>
-      <Button className="mt-4" onClick={() => void plan.refetch()}>
-        Try again
-      </Button>
-    </div>
-  )
+  const planPaused = pausedUntilOfError(plan.error) !== null
+  const planUnreachable = {
+    line: "Couldn’t reach the server, so today’s review can’t be prepared.",
+    sub: "Nothing is lost.",
+    children: <Button onClick={() => void plan.refetch()}>Try again</Button>,
+  }
 
   if (!session || session.sessionId !== day.sessionId) {
     if (plan.error instanceof SignedOut) {
@@ -228,7 +239,12 @@ const ReviewSession = () => {
         </div>
       )
     }
-    if (plan.isError) return unreachable
+    if (plan.isError)
+      return planPaused ? (
+        <PausedState what="review is paused"></PausedState>
+      ) : (
+        <PageState voice={warm.voice} {...planUnreachable}></PageState>
+      )
     if (plan.data?.status === "preparing") {
       return (
         <PageState
@@ -245,7 +261,8 @@ const ReviewSession = () => {
   const failedText = (tail: string) =>
     `${plural(failed.length, "answer")} couldn’t be saved${failed.some(write => write.failure === "signed-out") ? " because you’re signed out" : tail}.`
   const preparing = !plan.data && !current
-  const paused = stopped && question !== null && !current?.missing
+  const halted =
+    (stopped && question !== null && !current?.missing) || (writesPaused && !current) || (preparing && plan.isError)
   const empty = !current && !preparing && writes.length === 0 && session.doneToday === 0
   const nextSteps = <NextSteps mentor={mentor}></NextSteps>
 
@@ -254,14 +271,21 @@ const ReviewSession = () => {
       {failed.length > 0 && current && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card bg-danger/10 px-4 py-3">
           <p className="text-meta text-fg">{failedText(" yet")}</p>
-          <Button size="sm" onClick={retryWrites}>
-            Retry
-          </Button>
+          {!writesPaused && (
+            <Button size="sm" onClick={retryWrites}>
+              Retry
+            </Button>
+          )}
         </div>
       )}
       {conflict &&
         (plan.isError ? (
-          unreachable
+          !preparing &&
+          (planPaused ? (
+            <PausedState content what="review is paused"></PausedState>
+          ) : (
+            <PageStateContent voice={warm.voice} {...planUnreachable}></PageStateContent>
+          ))
         ) : (
           <Note>A question changed on another device, so today&rsquo;s list is being prepared again.</Note>
         ))}
@@ -274,7 +298,7 @@ const ReviewSession = () => {
           exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
           className={
-            empty || paused ? `${CENTERED_STATE} pointer-events-none *:pointer-events-auto` : "flex flex-col gap-6"
+            empty || halted ? `${CENTERED_STATE} pointer-events-none *:pointer-events-auto` : "flex flex-col gap-6"
           }
         >
           {current?.missing ? (
@@ -290,7 +314,9 @@ const ReviewSession = () => {
             </div>
           ) : current && question ? (
             <>
-              {stop && (
+              {stop === "paused" ? (
+                <PausedState content what="review is paused"></PausedState>
+              ) : stop ? (
                 <PageStateContent
                   voice={warm.voice}
                   line={`${STOP_TEXT[stop]}, so review is paused.`}
@@ -304,7 +330,7 @@ const ReviewSession = () => {
                     Try again
                   </Button>
                 </PageStateContent>
-              )}
+              ) : null}
               <QuestionCard
                 sessionId={session.sessionId}
                 item={current}
@@ -312,9 +338,15 @@ const ReviewSession = () => {
                 hidden={stopped}
               ></QuestionCard>
             </>
+          ) : writesPaused ? (
+            <PausedState content what="review is paused"></PausedState>
           ) : preparing ? (
             plan.isError ? (
-              unreachable
+              planPaused ? (
+                <PausedState content what="review is paused"></PausedState>
+              ) : (
+                <PageStateContent voice={warm.voice} {...planUnreachable}></PageStateContent>
+              )
             ) : (
               <PageSpinner></PageSpinner>
             )
