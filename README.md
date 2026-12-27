@@ -180,11 +180,13 @@ pnpm install
 pnpm dev                           # http://localhost:3001
 ```
 
-If you set up Neon, create its tables once:
+If you set up Neon, create its tables:
 
 ```bash
 node --env-file=.env.local scripts/db-migrate.ts
 ```
+
+Run it again whenever you pull a new version of Voxbatim, before you push that version to your site.
 
 The site runs at `localhost:3001`, and Google signs you in only there. Keep port 3001 if you can: Google sign-in, the scripts and the tests all expect it. To use another, ask your AI to change it everywhere, and use that port in the Google step.
 
