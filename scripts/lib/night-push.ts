@@ -12,7 +12,7 @@ const NO_ACCESS =
 
 export const noPushAccess = stderr => NO_ACCESS.test(stderr)
 
-export function pushRefusals({ slug, branch, commit, ahead, behind, held = null as string | null }) {
+export function pushRefusals({ branch, commit, ahead, behind, held = null as string | null }) {
   const reasons: string[] = []
   if (held)
     reasons.push(`this episode is held on ${held}; fix it there, then put it back on main with hold-night.ts --release`)

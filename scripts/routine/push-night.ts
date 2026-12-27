@@ -56,7 +56,6 @@ const ahead = git("log", "--format=%H%x09%h%x09%s", "origin/main..HEAD")
   })
 
 const refusals = pushRefusals({
-  slug,
   branch: git("rev-parse", "--abbrev-ref", "HEAD"),
   commit: recorded ? git("rev-parse", "--verify", `${recorded}^{commit}`) : null,
   ahead,

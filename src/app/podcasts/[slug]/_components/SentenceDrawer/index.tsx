@@ -41,7 +41,6 @@ interface SentenceDrawerProps {
   slug: string
   line: number
   segment: TranscriptSegment | undefined
-  segments: TranscriptSegment[]
   occurrence: number
   episodeName: string
   before: string[]
@@ -64,7 +63,6 @@ const SentenceDrawer = ({
   slug,
   line,
   segment,
-  segments,
   occurrence,
   episodeName,
   before,

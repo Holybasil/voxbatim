@@ -1174,7 +1174,6 @@ const Player = ({
             slug={slug}
             line={drawerLine}
             segment={drawerSegment}
-            segments={transcriptSegments}
             occurrence={drawerOccurrence}
             episodeName={name ?? ""}
             before={drawerContext.before}

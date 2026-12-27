@@ -21,7 +21,7 @@ const own = {
   subject: "feat(content): add Myles Palmer",
   files: [`public/podcast-folder/${slug}/index.csv`, "public/podcast-folder/index.json"],
 }
-const clean = { slug, branch: "main", commit: own.hash, ahead: [own], behind: 0 }
+const clean = { branch: "main", commit: own.hash, ahead: [own], behind: 0 }
 const fix = {
   hash: "2032b5cf00",
   short: "2032b5c",

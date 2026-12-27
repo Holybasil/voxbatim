@@ -26,6 +26,7 @@ const SavedRows = ({ groups, renderRow, target = null, onLanded }: SavedRowsProp
   const [scroller, setScroller] = useState<HTMLElement | null>(null)
   const [scrollMargin, setScrollMargin] = useState(0)
 
+  // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: groups.length,
     getScrollElement: () => scroller,
