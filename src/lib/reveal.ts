@@ -3,6 +3,7 @@ export const revealTop = ({
   cardHeight,
   scrollTop,
   clientHeight,
+  scrollHeight,
   topInset,
   bottomInset,
 }: {
@@ -10,6 +11,7 @@ export const revealTop = ({
   cardHeight: number
   scrollTop: number
   clientHeight: number
+  scrollHeight: number
   topInset: number
   bottomInset: number
 }): number | null => {
@@ -21,6 +23,6 @@ export const revealTop = ({
   if (!fits || cardTop < viewTop) target = cardTop - topInset
   else if (cardBottom > viewBottom) target = cardBottom - (clientHeight - bottomInset)
   else return null
-  target = Math.max(0, target)
+  target = Math.max(0, Math.min(target, scrollHeight - clientHeight))
   return Math.abs(target - scrollTop) < 1 ? null : target
 }

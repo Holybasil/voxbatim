@@ -16,7 +16,7 @@ export const pressBoxToFocus = (event: MouseEvent<HTMLElement>, field: HTMLEleme
   field?.focus({ preventScroll: inPlace })
 }
 
-export const useSendTap = () => {
+export const useSendTap = (onTap?: () => void) => {
   const start = useRef<{ x: number; y: number } | null>(null)
   const moved = useRef(false)
   const composing = useRef(false)
@@ -52,7 +52,8 @@ export const useSendTap = () => {
         if (!tap || composing.current) return
         event.preventDefault()
         const button = event.currentTarget
-        button.form?.requestSubmit(button)
+        if (onTap) onTap()
+        else button.form?.requestSubmit(button)
       },
       onTouchCancel: () => {
         start.current = null

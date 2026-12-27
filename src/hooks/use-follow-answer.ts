@@ -1,8 +1,8 @@
 "use client"
 
-import { type RefObject, useLayoutEffect, useRef } from "react"
+import { type RefObject, useCallback, useLayoutEffect, useRef } from "react"
 
-import { followTop } from "@/lib/follow-answer"
+import { followTop, restTop } from "@/lib/follow-answer"
 import { listenScrollIntent } from "@/lib/scroll-intent-events"
 
 const px = (value: string) => Number.parseFloat(value) || 0
@@ -15,9 +15,12 @@ export const offsetIn = (scroller: HTMLElement, element: Element | null) =>
       scroller.scrollTop
     : null
 
-const followOnce = (scroller: HTMLElement, room: HTMLElement) => {
+type Placing = "off" | "follow" | "rest"
+
+const placeOnce = (placing: Placing, scroller: HTMLElement, room: HTMLElement) => {
+  if (placing === "off") return
   const answer = room.querySelector("[data-latest-answer]")
-  const top = followTop({
+  const top = (placing === "follow" ? followTop : restTop)({
     scrollTop: scroller.scrollTop,
     maxTop: scroller.scrollHeight - scroller.clientHeight,
     questionTop: offsetIn(scroller, room.querySelector("[data-latest-question]")),
@@ -36,28 +39,33 @@ export const useFollowAnswer = ({
   shown,
   settled,
   asking,
+  restAt = null,
+  content = "",
 }: {
   column: RefObject<HTMLElement | null>
   conversation: RefObject<HTMLElement | null>
   wide: boolean
   shown: boolean
   settled: boolean
-  asking: boolean
+  asking: string | null
+  restAt?: string | null
+  content?: string
 }) => {
-  const following = useRef(false)
-  const place = useRef<{ scroller: HTMLElement; room: HTMLElement } | null>(null)
+  const placing = useRef<Placing>("off")
+  const stop = useCallback(() => {
+    placing.current = "off"
+  }, [])
+  const isPlaced = useCallback(() => placing.current !== "off", [])
+  const place = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {
     const room = conversation.current
     const scroller = wide ? room : column.current
     if (!shown || !room || !scroller) return
-    place.current = { scroller, room }
-    const stop = () => {
-      following.current = false
+    place.current = () => {
+      if (settled) placeOnce(placing.current, scroller, room)
     }
-    const observer = new ResizeObserver(() => {
-      if (following.current && settled) followOnce(scroller, room)
-    })
+    const observer = new ResizeObserver(place.current)
     for (const node of new Set([scroller, room, room.firstElementChild])) if (node) observer.observe(node)
     const stopIntent = listenScrollIntent(scroller, stop)
     scroller.addEventListener("pointerdown", stop)
@@ -67,10 +75,18 @@ export const useFollowAnswer = ({
       scroller.removeEventListener("pointerdown", stop)
       place.current = null
     }
-  }, [column, conversation, wide, shown, settled])
+  }, [column, conversation, wide, shown, settled, stop, content])
 
   useLayoutEffect(() => {
-    if (asking) following.current = true
-    if (following.current && settled && place.current) followOnce(place.current.scroller, place.current.room)
+    if (asking !== null) placing.current = "follow"
+    place.current?.()
   }, [asking, shown, wide, settled])
+
+  useLayoutEffect(() => {
+    if (restAt !== null) placing.current = "rest"
+    else if (placing.current === "rest") placing.current = "off"
+    place.current?.()
+  }, [restAt])
+
+  return { stop, isPlaced }
 }

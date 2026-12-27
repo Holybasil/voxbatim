@@ -345,6 +345,8 @@ describe("model_usage", () => {
     ]) {
       assert.ok(columns.includes(column), `model_usage is missing ${column}`)
     }
+    for (const column of ["setup_ms", "first_text_ms", "first_visible_ms"])
+      assert.equal(byName(column)?.table, "model_usage")
   })
 })
 

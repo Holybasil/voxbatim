@@ -81,6 +81,7 @@ import { type TranscriptSegment, findArrival } from "@/lib/sentence-audio"
 import { signInHref } from "@/lib/sign-in-href"
 import { usePodcastStore } from "@/providers/podcast-store-provider"
 import { arrivalSearch } from "@/stores/episode-navigation"
+import { useMentorPanel } from "@/stores/mentor-panel"
 import { usePageContext } from "@/stores/page-context"
 import { type PodcastStore } from "@/stores/podcast"
 import { formatClock, transToSeconds } from "@/utils"
@@ -336,6 +337,17 @@ const Player = ({
     drawerPausedForMentor.current = false
     closeDrawer()
   }
+
+  useEffect(
+    () =>
+      useMentorPanel.subscribe((state, before) => {
+        if (!state.open || before.open) return
+        drawerPausedEpisode.current = false
+        drawerPausedForMentor.current = false
+        for (const audio of document.querySelectorAll("audio")) audio.pause()
+      }),
+    [],
+  )
 
   const playOrReport = (audio: HTMLAudioElement) => {
     audio.play().catch(err => {
@@ -818,12 +830,10 @@ const Player = ({
     }
   }, [spokenEnd])
 
-  const segmentTexts = useMemo(() => transcriptSegments.map(segment => segment.text), [transcriptSegments])
-
   useEffect(() => {
-    const spot = spotAt(slug, segmentTexts, lineIndex)
+    const spot = spotAt(slug, transcriptSegments, lineIndex)
     if (spot) usePageContext.getState().setEpisode(spot)
-  }, [slug, segmentTexts, lineIndex])
+  }, [slug, transcriptSegments, lineIndex])
 
   useEffect(() => () => usePageContext.getState().clearEpisode(slug), [slug])
 

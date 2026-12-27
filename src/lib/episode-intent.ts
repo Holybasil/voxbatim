@@ -37,7 +37,7 @@ export const fromQuery = (from: string, n = 0) => {
 
 export const fromHref = (slug: string, from: string, n = 0) => `/podcasts/${slug}${fromQuery(from, n)}`
 
-export const occurrenceAt = (rows: { text: string }[], line: number) => {
+export const occurrenceAt = (rows: readonly { text?: string }[], line: number) => {
   const text = rows[line]?.text
   let n = 0
   for (let index = 0; index < line; index++) if (rows[index]?.text === text) n++

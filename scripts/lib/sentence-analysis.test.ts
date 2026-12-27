@@ -17,7 +17,6 @@ describe("isAnalysis", () => {
     example_zh: "这是历史的产物。",
   }
   const analysis = {
-    translation_zh: "译文",
     meaning_zh: "语境义",
     clean_en: "It is an artifact of the process.",
     expressions: [expression],
@@ -27,6 +26,7 @@ describe("isAnalysis", () => {
 
   it("accepts a complete analysis and rejects a damaged one", () => {
     assert.equal(isAnalysis(analysis), true)
+    assert.equal(isAnalysis({ ...analysis, translation_zh: "译文" }), false)
     assert.equal(isAnalysis({ ...analysis, expressions: [{ ...expression, type: "slang" }] }), false)
     assert.equal(isAnalysis({ ...analysis, extra: 1 }), false)
     assert.equal(matchesSchema(1, ANALYZE_SCHEMA), false)

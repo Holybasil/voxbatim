@@ -37,6 +37,14 @@ describe("classify", () => {
 })
 
 describe("describe", () => {
+  it("names a database Neon has stopped for the month", () => {
+    const stopped = "Neon's free quota is used up, so the database is stopped until it resets on the 1st (00:00 UTC)"
+    const body =
+      '{"message":"Your account or project has exceeded the quota. Upgrade your plan to increase limits.","code":""}'
+    assert.equal(describeError({ code: "", message: `Server error (HTTP status 402): ${body}` }), stopped)
+    assert.equal(describeError({ code: "53000", message: "compute time quota exceeded" }), stopped)
+  })
+
   it("passes a Postgres error through, because it is about the SQL", () => {
     assert.equal(
       describeError({ code: "42P01", message: 'relation "units" does not exist' }),

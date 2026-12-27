@@ -3,11 +3,8 @@
     "schema": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["translation_zh", "meaning_zh", "clean_en", "expressions", "grammar", "confusables"],
+      "required": ["meaning_zh", "clean_en", "expressions", "grammar", "confusables"],
       "properties": {
-        "translation_zh": {
-          "type": "string"
-        },
         "meaning_zh": {
           "type": "string"
         },
@@ -104,24 +101,12 @@
         }
       }
     },
+    "retiredProperties": {
+      "translation_zh": {
+        "type": "string"
+      }
+    },
     "learnerProperties": {
-      "saved_before": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["id", "relation"],
-          "properties": {
-            "id": {
-              "type": "string"
-            },
-            "relation": {
-              "type": "string",
-              "enum": ["same_word", "near", "confusable"]
-            }
-          }
-        }
-      },
       "based_on": {
         "type": "array",
         "items": {

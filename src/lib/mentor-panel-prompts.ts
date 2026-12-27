@@ -13,14 +13,13 @@ import {
 } from "./mentor-page-context"
 import type { ReviewRecord } from "./mentor-review-today"
 import { type Place, dayOfStart, parsePlace } from "./mentor-scope"
-import { type LessonBody, isChoice } from "./practice-flow"
+import { type LessonBody, boundedText, idOf, isChoice } from "./practice-flow"
+import { MAX_QUESTION_LENGTH, MAX_STOPPED_LENGTH, askId } from "./sentence-analysis"
 
 export const PRACTICE_SYSTEM = promptText(contract.practice.system)
 export const PRACTICE_SCHEMA: JsonSchema = contract.practice.schema
 export const CHAT_SYSTEM = promptText(contract.chat.system)
 export const CHAT_SCHEMA: JsonSchema = contract.chat.schema
-
-export const MAX_PANEL_MESSAGE_LENGTH = 1000
 
 export interface PracticeReply {
   out_of_scope: boolean
@@ -77,6 +76,9 @@ export interface ChatMessage {
   basedOn: string[]
   page: string | null
   createdAt: string
+  stopped?: boolean
+  outOfScope?: boolean
+  followUps?: string[]
 }
 
 export interface ChatRecord {
@@ -114,12 +116,6 @@ export const chatMessage = (input: {
 
 export const reviewOnPage = <T>(place: Place, review: T | null) => (place.kind === "review" ? review : null)
 
-const parsePanelText = (value: unknown) => {
-  if (typeof value !== "string") return null
-  const trimmed = value.trim()
-  return trimmed === "" || trimmed.length > MAX_PANEL_MESSAGE_LENGTH ? null : trimmed
-}
-
 const DAY_MS = 86_400_000
 const DAY_SLACK_MS = 2 * 3_600_000
 
@@ -131,7 +127,13 @@ interface ChatDay {
 
 export type ChatRequest =
   | ({ action: "read" } & ChatDay)
-  | ({ action: "send"; text: string; page: PageRequest | null; fromPractice: FromPractice | null } & ChatDay)
+  | ({
+      action: "send"
+      id: string
+      text: string
+      page: PageRequest | null
+      fromPractice: FromPractice | null
+    } & ChatDay)
 
 const parseDay = (raw: Record<string, unknown>): ChatDay | null => {
   const dayStart = typeof raw.dayStart === "string" ? new Date(raw.dayStart) : null
@@ -150,13 +152,30 @@ export const parseChatRequest = (body: unknown): ChatRequest | null => {
   const day = parseDay(raw)
   if (!day) return null
   if (raw.action === "read") return { action: "read", ...day }
-  const text = parsePanelText(raw.text)
-  if (!text) return null
+  const text = boundedText(raw.text, MAX_QUESTION_LENGTH)
+  const id = raw.id === undefined ? crypto.randomUUID() : askId(raw.id)
+  if (!text || !id) return null
   return {
     action: "send",
+    id,
     text,
     ...day,
     page: pageFits(day.place, parsePageRequest(raw.page)),
     fromPractice: parseFromPractice(raw.fromPractice),
   }
+}
+
+type ChatStopRequest = { id: string; text: string } & ({ place: Place } | { sessionId: string })
+
+export const parseChatStopRequest = (body: unknown): ChatStopRequest | null => {
+  if (typeof body !== "object" || body === null) return null
+  const raw = body as Record<string, unknown>
+  const id = askId(raw.id)
+  if (!id || typeof raw.text !== "string" || raw.text.length > MAX_STOPPED_LENGTH) return null
+  if (raw.sessionId !== undefined) {
+    const sessionId = idOf(raw.sessionId)
+    return sessionId === null ? null : { id, text: raw.text, sessionId }
+  }
+  const day = parseDay(raw)
+  return day && { id, text: raw.text, place: day.place }
 }

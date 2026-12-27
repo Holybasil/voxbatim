@@ -1,13 +1,7 @@
 import { isWeakness } from "../../shared/weakness.ts"
+import { type AnswerTable, isUnshown } from "./answer-rows"
 import { READ_ONLY, REVIEW_CARDS, type Sql, UNIT_COLUMNS, toCards, toUnit } from "./db"
-import {
-  type Consulted,
-  type ContextLink,
-  type ContextProfile,
-  type ContextUnit,
-  parseConsulted,
-  passedOverFrom,
-} from "./learner-context"
+import { type ContextLink, type ContextProfile, type ContextUnit, passedOverFrom } from "./learner-context"
 import { liveTiers } from "./mentor-overview"
 import { PROMPT_VERSION } from "./mentor-prompts"
 import { FUSE_CALLS_PER_DAY, utcDay } from "./model-fuse"
@@ -26,7 +20,7 @@ export interface SentenceRef {
 }
 
 export const toMentorMessage = (row: Record<string, unknown>, sentenceText: string): MentorMessage => {
-  const body = row.body as { expressions?: unknown; basedOn?: unknown } | null
+  const body = row.body as { expressions?: unknown; basedOn?: unknown; stopped?: unknown } | null
   const expressions = isExpressionList(body?.expressions) ? body.expressions : []
   const basedOn = Array.isArray(body?.basedOn) ? body.basedOn.filter(item => typeof item === "string") : []
   const createdAt = row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at)
@@ -37,12 +31,13 @@ export const toMentorMessage = (row: Record<string, unknown>, sentenceText: stri
     expressions: placeExpressions(expressions, sentenceText),
     basedOn,
     createdAt,
+    ...(body?.stopped === true ? { stopped: true } : {}),
   }
 }
 
 export const readAnalysis = async (sql: Sql, ref: SentenceRef) => {
   const rows = await sql.query(
-    "select status, body, consulted from sentence_analyses where user_id = $1 and slug = $2 and sentence_text = $3",
+    "select status, body from sentence_analyses where user_id = $1 and slug = $2 and sentence_text = $3",
     [ref.userId, ref.slug, ref.sentenceText],
   )
   const row = rows[0]
@@ -51,7 +46,6 @@ export const readAnalysis = async (sql: Sql, ref: SentenceRef) => {
     status: String(row.status),
     body: isAnalysis(row.body) ? (row.body as Analysis) : null,
     rawBody: row.body as unknown,
-    consulted: parseConsulted(row.consulted),
   }
 }
 
@@ -93,12 +87,19 @@ export const finishAnalysis = (
   ref: SentenceRef,
   body: Analysis,
   model: string,
-  consulted: Consulted | null = null,
+  basedOn: readonly string[] = [],
 ) =>
   sql.query(
     `update sentence_analyses set status = 'done', body = $4, model = $5, consulted = $6, updated_at = now()
      where user_id = $1 and slug = $2 and sentence_text = $3`,
-    [ref.userId, ref.slug, ref.sentenceText, JSON.stringify(body), model, consulted ? JSON.stringify(consulted) : null],
+    [
+      ref.userId,
+      ref.slug,
+      ref.sentenceText,
+      JSON.stringify(body),
+      model,
+      basedOn.length > 0 ? JSON.stringify({ basedOn }) : null,
+    ],
   )
 
 export const failAnalysis = (sql: Sql, ref: SentenceRef) =>
@@ -128,8 +129,9 @@ export const refundModelCall = (sql: Sql, userId: string, day: string) =>
 export const recordModelUsage = (sql: Sql, userId: string, row: UsageRow) =>
   sql.query(
     `insert into model_usage
-       (id, user_id, kind, model, stop_reason, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       (id, user_id, kind, model, stop_reason, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens,
+        setup_ms, first_text_ms, first_visible_ms)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       crypto.randomUUID(),
       userId,
@@ -140,6 +142,9 @@ export const recordModelUsage = (sql: Sql, userId: string, row: UsageRow) =>
       row.outputTokens,
       row.cacheWriteTokens,
       row.cacheReadTokens,
+      row.setupMs ?? null,
+      row.firstTextMs ?? null,
+      row.firstVisibleMs ?? null,
     ],
   )
 
@@ -149,30 +154,18 @@ export const readMessages = async (sql: Sql, ref: SentenceRef) => {
      where user_id = $1 and slug = $2 and sentence_text = $3 order by created_at asc, role desc`,
     [ref.userId, ref.slug, ref.sentenceText],
   )
-  return rows.map(row => toMentorMessage(row, ref.sentenceText))
+  return rows.filter(row => !isUnshown(row.body)).map(row => toMentorMessage(row, ref.sentenceText))
 }
 
-export const insertMessage = async (
-  sql: Sql,
-  ref: SentenceRef,
-  message: { role: "user" | "assistant"; content: string; body: unknown },
-) => {
-  const rows = await sql.query(
-    `insert into mentor_messages (id, user_id, slug, sentence_text, role, content, body)
-     values ($1, $2, $3, $4, $5, $6, $7)
-     returning id, role, content, body, created_at`,
-    [
-      crypto.randomUUID(),
-      ref.userId,
-      ref.slug,
-      ref.sentenceText,
-      message.role,
-      message.content,
-      message.body === null ? null : JSON.stringify(message.body),
-    ],
-  )
-  return toMentorMessage(rows[0], ref.sentenceText)
-}
+export const sentenceTable = ({ slug, sentenceText }: SentenceRef): AnswerTable<MentorMessage> => ({
+  name: "mentor_messages",
+  text: "content",
+  stoppedAs: text => `content = ${text}, body = '{"stopped":true}'::jsonb`,
+  columns: "id, role, content, body, created_at",
+  owner: { slug, sentence_text: sentenceText },
+  answerRole: "assistant",
+  toMessage: row => toMentorMessage(row, sentenceText),
+})
 
 export const readUnitDetails = async (sql: Sql, userId: string): Promise<Record<string, ExpressionDetail>> => {
   const rows = await sql.query(
@@ -271,6 +264,9 @@ export interface LearnerInputs {
   goal: string | null
 }
 
+export const patternsOf = (value: unknown) =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []
+
 export const readPassedOver = async (sql: Sql, userId: string) => {
   const [shown, saved] = await sql.transaction(
     [
@@ -297,8 +293,8 @@ export const readLearnerInputs = async (sql: Sql, userId: string): Promise<Learn
   const [units, cards, profile, links] = await sql.transaction(
     [
       sql.query(
-        `select id, slug, sentence_text, selected_text, lemma_key, coalesce(lemma_display, selected_text) as display, sense_no,
-           sense_zh, search_patterns, created_at
+        `select id, slug, sentence_text, lemma_key, coalesce(lemma_display, selected_text) as display, sense_no, sense_zh,
+           search_patterns, created_at
          from units
          where user_id = $1 and deleted_at is null and kind = 'selection' and lemma_key is not null
          order by created_at desc`,
@@ -319,14 +315,11 @@ export const readLearnerInputs = async (sql: Sql, userId: string): Promise<Learn
     id: String(row.id),
     slug: String(row.slug),
     sentenceText: String(row.sentence_text),
-    selectedText: typeof row.selected_text === "string" && row.selected_text !== "" ? row.selected_text : null,
     lemmaKey: String(row.lemma_key),
     lemmaDisplay: String(row.display),
     senseNo: Number(row.sense_no ?? 0),
     senseZh: typeof row.sense_zh === "string" && row.sense_zh !== "" ? row.sense_zh : null,
-    searchPatterns: Array.isArray(row.search_patterns)
-      ? row.search_patterns.filter(item => typeof item === "string")
-      : [],
+    searchPatterns: patternsOf(row.search_patterns),
     createdAt: new Date(String(row.created_at)).toISOString(),
   }))
   const goal = profile.find(row => row.kind === "goal")

@@ -1,3 +1,5 @@
+import clsx from "clsx"
+
 import type { ElementType, ReactNode } from "react"
 
 import { Skeleton } from "@/components/ui/skeleton"
@@ -14,6 +16,8 @@ const ExpressionExplanation = ({
   action,
   diffWith,
   summary,
+  headHidden = false,
+  headOnly = false,
   children,
 }: {
   detail: ExpressionDetail
@@ -23,6 +27,8 @@ const ExpressionExplanation = ({
   action?: ReactNode
   diffWith?: { to: ExpressionDetail; render: (from: string, to: string) => ReactNode }
   summary?: string
+  headHidden?: boolean
+  headOnly?: boolean
   children?: ReactNode
 }) => {
   const title = label ?? detail.lemma
@@ -32,37 +38,46 @@ const ExpressionExplanation = ({
   const plainLemma = diffWith ? null : shownLemma(title, detail.lemma)
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      {!untitled && (
-        <div className="flex items-start gap-2">
-          <Title className="min-w-0 flex-1 text-body text-fg">
-            <span className="font-medium">{title}</span>
-            {plainLemma !== null && <span className="text-fg-muted"> · {plainLemma}</span>}
-            {lemma && lemma.from !== null && lemma.to !== null && (
-              <span className="text-fg-muted"> · {diffWith?.render(lemma.from, lemma.to)}</span>
-            )}
-            {lemma && (lemma.from === null) !== (lemma.to === null) && (
-              <span className="text-fg-muted">
-                {" "}
-                {diffWith?.render(
-                  lemma.from === null ? "" : `· ${lemma.from}`,
-                  lemma.to === null ? "" : `· ${lemma.to}`,
-                )}
-              </span>
-            )}
-          </Title>
-          {action}
-        </div>
-      )}
-      {summary !== undefined ? (
-        <p className="text-meta text-fg-muted">{summary}</p>
-      ) : (
+      <div
+        data-head=""
+        className={clsx("flex min-w-0 flex-col gap-1", headHidden && "invisible motion-reduce:visible")}
+      >
+        {!untitled && (
+          <div className="flex items-start gap-2">
+            <Title className="min-w-0 flex-1 text-body text-fg">
+              <span className="font-medium">{title}</span>
+              {plainLemma !== null && <span className="text-fg-muted"> · {plainLemma}</span>}
+              {lemma && lemma.from !== null && lemma.to !== null && (
+                <span className="text-fg-muted"> · {diffWith?.render(lemma.from, lemma.to)}</span>
+              )}
+              {lemma && (lemma.from === null) !== (lemma.to === null) && (
+                <span className="text-fg-muted">
+                  {" "}
+                  {diffWith?.render(
+                    lemma.from === null ? "" : `· ${lemma.from}`,
+                    lemma.to === null ? "" : `· ${lemma.to}`,
+                  )}
+                </span>
+              )}
+            </Title>
+            {action}
+          </div>
+        )}
+        {summary !== undefined ? (
+          <p className="text-meta text-fg-muted">{summary}</p>
+        ) : (
+          <>
+            <p className="text-meta text-fg-muted">
+              {detail.type === detail.pos ? detail.pos : `${detail.pos} · ${detail.type.replace("_", " ")}`}
+            </p>
+            <p lang={LEARNER_LANGUAGE} className="text-body text-fg-soft">
+              {field("sense_zh")}
+            </p>
+          </>
+        )}
+      </div>
+      {summary === undefined && !headOnly && (
         <>
-          <p className="text-meta text-fg-muted">
-            {detail.type === detail.pos ? detail.pos : `${detail.pos} · ${detail.type.replace("_", " ")}`}
-          </p>
-          <p lang={LEARNER_LANGUAGE} className="text-body text-fg-soft">
-            {field("sense_zh")}
-          </p>
           <p lang={LEARNER_LANGUAGE} className="text-meta text-fg-muted">
             {field("note_zh")}
           </p>

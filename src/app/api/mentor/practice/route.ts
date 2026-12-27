@@ -1,11 +1,14 @@
+import { answerStore, putRow } from "@/lib/answer-rows"
+import { answerQuestion } from "@/lib/ask-stop"
 import { type Sql, db } from "@/lib/db"
-import { chargeModelCall } from "@/lib/mentor-db"
+import { chargeModelCall, refundModelCall } from "@/lib/mentor-db"
 import { answerInPractice } from "@/lib/mentor-model"
 import { WEAKNESS_NAMES } from "@/lib/mentor-overview"
+import type { ChatMessage } from "@/lib/mentor-panel-prompts"
 import {
   answeredQuestions,
+  chatTable,
   endPracticeSession,
-  insertChat,
   isOpenPracticeSession,
   openPracticeSession,
   readLesson,
@@ -14,8 +17,16 @@ import {
   recordAttempt,
 } from "@/lib/mentor-session-db"
 import { streamResponse } from "@/lib/mentor-stream"
-import { gradePractice, isChoice, nextQuestion, parsePracticeRequest, publicQuestion } from "@/lib/practice-flow"
-import { failure, requireUser, unavailable } from "@/lib/require-user"
+import { utcDay } from "@/lib/model-fuse"
+import {
+  draftPracticeReply,
+  gradePractice,
+  isChoice,
+  nextQuestion,
+  parsePracticeRequest,
+  publicQuestion,
+} from "@/lib/practice-flow"
+import { failure, requireUser, storageFailure, unavailable } from "@/lib/require-user"
 import { refuseNotSetUp } from "@/lib/set-up"
 
 export const runtime = "nodejs"
@@ -54,9 +65,14 @@ export const POST = async (request: Request) => {
     const notSetUp = refuseNotSetUp("mentor")
     if (notSetUp) return notSetUp
     let context: Parameters<typeof answerInPractice>[0]
+    let question: ChatMessage
+    const table = chatTable(input.sessionId)
+    const day = utcDay(Date.now())
+    let charged = false
     try {
       if (!(await isOpenPracticeSession(sql, userId, input.sessionId))) return failure("session closed", 409)
-      if (!(await chargeModelCall(sql, userId))) return failure("fuse", 429)
+      if (!(await chargeModelCall(sql, userId, day))) return failure("fuse", 429)
+      charged = true
       const lesson = input.lessonId ? await readLesson(sql, userId, input.lessonId) : null
       context = {
         item: input.item,
@@ -65,28 +81,33 @@ export const POST = async (request: Request) => {
         attempts: await readSessionTurns(sql, userId, input.sessionId),
         message: input.text,
       }
-      await insertChat(sql, { userId, sessionId: input.sessionId, role: "user", body: { text: input.text } })
+      const asked = await putRow(sql, table, userId, { id: input.id, role: "user", text: input.text, body: null })
+      if (!asked) {
+        await refundModelCall(sql, userId, day)
+        return failure("already asked", 400)
+      }
+      question = asked
     } catch (error) {
+      if (charged) await refundModelCall(sql, userId, day).catch(() => {})
       return unavailable("mentor practice storage", error)
     }
 
     return streamResponse(async send => {
-      let reply: Awaited<ReturnType<typeof answerInPractice>>
       try {
-        reply = await answerInPractice(context, { sql, userId })
+        await answerQuestion({
+          store: answerStore(sql, table, userId, input.id),
+          question,
+          ask: async (onText, signal) => (await answerInPractice(context, { sql, userId }, { onText, signal })).value,
+          draft: draftPracticeReply,
+          settle: reply => ({
+            text: reply.out_of_scope ? "" : reply.reply_zh,
+            body: { outOfScope: reply.out_of_scope },
+          }),
+          send,
+        })
       } catch (error) {
-        console.error("mentor practice model:", error)
-        send({ type: "error", failure: "model" })
-        return
+        send({ type: "error", ...(await storageFailure("mentor practice storage", error)) })
       }
-      const outOfScope = reply.value.out_of_scope
-      const text = outOfScope ? "" : reply.value.reply_zh
-      try {
-        await insertChat(sql, { userId, sessionId: input.sessionId, role: "mentor", body: { text, outOfScope } })
-      } catch (error) {
-        console.error("mentor practice storage:", error)
-      }
-      send({ type: "done", payload: { reply: text, outOfScope } })
     })
   }
 

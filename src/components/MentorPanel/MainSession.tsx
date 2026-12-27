@@ -1,65 +1,61 @@
 "use client"
 
-import { Children, type ReactNode, useEffect, useRef } from "react"
+import { Children, type ReactNode, useEffect, useEffectEvent } from "react"
 
+import { StoppedNote, UnansweredNote } from "@/components/AskTail"
+import MeBubble from "@/components/MeBubble"
 import { Button } from "@/components/ui/button"
-import { ThinkingDots } from "@/components/ui/thinking-dots"
-import { isStored } from "@/lib/mentor-page-context"
-import { FAILED, useLastSend, useScopedChat } from "@/lib/mentor-session-sync"
+import { type AskTurn, conversationEnd } from "@/lib/ask-phase"
+import { chatAsks, useRetryPlace, useScopedChat } from "@/lib/mentor-session-sync"
 import { cn } from "@/lib/utils"
 import { useMentorPanel } from "@/stores/mentor-panel"
 import { useChatPlace } from "@/stores/page-context"
 
-import { LEARNER_LANGUAGE } from "../../../shared/language.ts"
+import { Answer, PendingAsk } from "./Lines"
 import MentorLine from "./MentorLine"
-import { MeBubble } from "./PracticeSession"
 import QuickQuestions from "./QuickQuestions"
 
-const scrollToEnd = (node: HTMLElement | null, behavior: ScrollBehavior) => {
-  const scroller = node?.closest<HTMLElement>(".chrome-scroller")
-  scroller?.scrollTo({ top: scroller.scrollHeight, behavior })
-}
-
 const MainSession = ({
+  turn,
   quickHidden,
   onAsk,
+  onEnd,
+  onQuickShown,
   top,
   tail,
   children,
 }: {
+  turn: AskTurn | null
   quickHidden: boolean
   onAsk: (text: string) => void
+  onEnd: () => void
+  onQuickShown: (row: HTMLElement, cardAnswered: boolean) => void
   top: ReactNode
   tail: string
   children: ReactNode
 }) => {
   const open = useMentorPanel(state => state.open)
-  const openedAt = useMentorPanel(state => state.openedAt)
   const { place, scope } = useChatPlace()
   const chat = useScopedChat(place, scope, open)
-  const last = useLastSend(scope)
-  const pending = last?.status === "pending" ? last : null
-  const failure = last?.status === "error" ? last : null
-  const root = useRef<HTMLDivElement>(null)
   const messages = chat.data ?? []
+  const retryPlace = useRetryPlace(scope)
+  const { pending: drawn, unanswered, latestUser } = conversationEnd(turn, messages)
+  const hasLines = Children.toArray(children).length > 0
   const leadsWithMentor = top
     ? true
     : chat.isError && messages.length === 0
       ? true
       : messages.length > 0
         ? messages[0].role !== "user"
-        : pending === null && failure === null && Children.toArray(children).length > 0
+        : drawn === null && hasLines
 
-  useEffect(() => {
-    if (openedAt > 0) scrollToEnd(root.current, "instant")
-  }, [openedAt])
-
-  useEffect(() => {
-    scrollToEnd(root.current, "smooth")
-  }, [messages.length, pending, failure, tail, scope])
+  const showLines = useEffectEvent(() => {
+    if (hasLines) onEnd()
+  })
+  useEffect(() => showLines(), [tail])
 
   return (
-    <div ref={root} className={cn("flex min-h-full flex-col justify-between", leadsWithMentor && "wide:pt-12")}>
+    <div className={cn("flex min-h-full flex-col justify-between", leadsWithMentor && "wide:pt-12")}>
       <div className="flex flex-col gap-8">
         {top}
         {chat.isError && messages.length === 0 && (
@@ -70,40 +66,21 @@ const MainSession = ({
             </Button>
           </MentorLine>
         )}
-        {messages.map(message =>
+        {messages.map((message, index) =>
           message.role === "user" ? (
-            <MeBubble key={message.id} text={message.text}></MeBubble>
+            <MeBubble key={message.id} text={message.text} latest={index === latestUser}></MeBubble>
           ) : (
             <MentorLine key={message.id}>
-              <p lang={LEARNER_LANGUAGE} className="whitespace-pre-line">
-                {message.text}
-              </p>
+              <Answer text={message.text} latest={latestUser >= 0 && index === latestUser + 1}></Answer>
+              {message.stopped && <StoppedNote></StoppedNote>}
             </MentorLine>
           ),
         )}
-        {pending !== null && (
-          <>
-            {!isStored(messages, pending) && <MeBubble text={pending.text}></MeBubble>}
-            <MentorLine>
-              <ThinkingDots label="The mentor is thinking"></ThinkingDots>
-            </MentorLine>
-          </>
-        )}
-        {pending === null && failure && (
-          <>
-            {!isStored(messages, failure) && <MeBubble text={failure.text}></MeBubble>}
-            <MentorLine role={failure.notice ? undefined : "alert"}>
-              <p>{failure.notice ?? FAILED}</p>
-            </MentorLine>
-          </>
-        )}
+        {drawn && <PendingAsk turn={drawn} {...retryPlace} onRetry={() => void chatAsks.retry(scope)}></PendingAsk>}
+        {unanswered && <UnansweredNote></UnansweredNote>}
         {children}
       </div>
-      <QuickQuestions
-        hidden={quickHidden}
-        onShown={() => scrollToEnd(root.current, "smooth")}
-        onAsk={onAsk}
-      ></QuickQuestions>
+      <QuickQuestions hidden={quickHidden} onShown={onQuickShown} onAsk={onAsk}></QuickQuestions>
     </div>
   )
 }

@@ -8,6 +8,9 @@ export interface UsageRow {
   outputTokens: number | null
   cacheWriteTokens: number
   cacheReadTokens: number
+  setupMs?: number | null
+  firstTextMs?: number | null
+  firstVisibleMs?: number | null
 }
 
 interface AnsweredMessage {
@@ -31,8 +34,8 @@ export const usageRow = (kind: ModelKind, message: AnsweredMessage): UsageRow =>
   cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
 })
 
-export const failedUsageRow = (kind: ModelKind, partial: AnsweredMessage): UsageRow => ({
+export const failedUsageRow = (kind: ModelKind, partial: AnsweredMessage, stopped = false): UsageRow => ({
   ...usageRow(kind, partial),
-  stopReason: "error",
+  stopReason: stopped ? "stopped" : "error",
   outputTokens: null,
 })

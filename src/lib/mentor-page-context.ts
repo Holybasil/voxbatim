@@ -1,9 +1,11 @@
 import { isRecord } from "../../shared/guards.ts"
 import { promptText } from "../../shared/language.ts"
+import { transToSeconds } from "../utils"
+import { occurrenceAt } from "./episode-intent"
 import type { ExpressionLink } from "./expression-links"
+import { foldText, mentionsForm } from "./library-search"
 import type { ListPage } from "./mentor-list-page"
 import { type ListReading, type ListView, MAX_LIST_KEYS, isListName } from "./mentor-list-view"
-import type { ChatMessage } from "./mentor-panel-prompts"
 import type { RecordsPage } from "./mentor-records-page"
 import { type Place, type ReviewCardRef, parseCardRef, parsePlace, routeOf, scopeOf } from "./mentor-scope"
 import { type RecordsTarget, isDayKey } from "./records"
@@ -48,6 +50,12 @@ export interface EpisodeSpot {
   text: string
   occurrence: number
   count?: number
+  seen?: { from: number; to: number; at: number }
+}
+
+interface CaptionLine {
+  text?: string
+  startTime: string
 }
 
 export interface GradingNote {
@@ -145,17 +153,8 @@ export const hiddenAnswersOf = (page: PageRequest | null, unanswered: readonly U
   return [...onScreen, ...later]
 }
 
-const folded = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim()
-
-const wholePhrase = (name: string) =>
-  new RegExp(`(?<![a-z0-9'])${folded(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9'])`)
-
-export const mentionsAnswer = (hidden: readonly HiddenAnswer[], text: string) => {
-  const haystack = folded(text)
-  return hidden.some(answer =>
-    answerNames(answer).some(name => folded(name).length > 1 && wholePhrase(name).test(haystack)),
-  )
-}
+export const mentionsAnswer = (hidden: readonly HiddenAnswer[], text: string) =>
+  hidden.some(answer => mentionsForm(text, answerNames(answer)))
 
 export const withoutAnswers = <T extends { role: string; text: string }>(
   history: readonly T[],
@@ -163,9 +162,9 @@ export const withoutAnswers = <T extends { role: string; text: string }>(
 ) => history.filter(message => message.role !== "mentor" || !mentionsAnswer(hidden, message.text))
 
 export const revealsAnswer = (hidden: Pick<HiddenAnswer, "sentence">, names: readonly string[], text: string) => {
-  const haystack = folded(text)
-  if (names.some(name => folded(name).length > 1 && wholePhrase(name).test(haystack))) return true
-  const [before, ...rest] = folded(hidden.sentence).split("____")
+  if (mentionsForm(text, names)) return true
+  const haystack = foldText(text)
+  const [before, ...rest] = foldText(hidden.sentence).split("____")
   if (rest.length === 0) return false
   const after = rest.at(-1)!
   const at = haystack.indexOf(before)
@@ -260,6 +259,19 @@ const listRequest = (
   }
 }
 
+const spotOn = (slug: string, state: Pick<PageState, "episode" | "view">) =>
+  [state.view, state.episode].find(candidate => candidate?.slug === slug) ?? null
+
+export const leftSince = (asked: PageRequest | null, state: Pick<PageState, "episode" | "view">): number | null => {
+  if (asked?.kind !== "episode" || !asked.seen) return null
+  const seen = spotOn(asked.slug, state)?.seen
+  if (!seen) return null
+  return seen.to < asked.seen.from || seen.from > asked.seen.to ? asked.seen.at : null
+}
+
+export const hasLeftList = (asked: { place: Place; visit: number } | null, visit: number) =>
+  asked !== null && (asked.place.kind === "channels" || asked.place.kind === "notes") && asked.visit !== visit
+
 export const pageRequestFor = (
   pathname: string,
   state: PageState,
@@ -269,7 +281,7 @@ export const pageRequestFor = (
   if (!route) return null
   switch (route.kind) {
     case "episode": {
-      const spot = [state.view, state.episode].find(candidate => candidate?.slug === route.slug)
+      const spot = spotOn(route.slug, state)
       return spot ? { kind: "episode", ...spot } : null
     }
     case "review":
@@ -486,13 +498,12 @@ export interface WindowLine {
   current: boolean
 }
 
-export const spotAt = (slug: string, texts: readonly (string | undefined)[], index: number): EpisodeSpot | null => {
-  for (let at = Math.min(index, texts.length - 1); at >= 0; at--) {
-    const text = texts[at]
+export const spotAt = (slug: string, lines: readonly CaptionLine[], index: number): EpisodeSpot | null => {
+  for (let at = Math.min(index, lines.length - 1); at >= 0; at--) {
+    const { text, startTime } = lines[at]
     if (text?.trim()) {
-      let occurrence = 0
-      for (let before = 0; before < at; before++) if (texts[before] === text) occurrence++
-      return { slug, text, occurrence }
+      const seen = { from: at - LINES_BEFORE, to: at + LINES_AFTER, at: transToSeconds(startTime) }
+      return { slug, text, occurrence: occurrenceAt(lines, at), seen }
     }
   }
   return null
@@ -500,19 +511,23 @@ export const spotAt = (slug: string, texts: readonly (string | undefined)[], ind
 
 export const viewSpot = (
   slug: string,
-  texts: readonly (string | undefined)[],
+  lines: readonly CaptionLine[],
   first: number,
   last: number,
 ): EpisodeSpot | null => {
   let start = first
-  while (start <= last && !texts[start]?.trim()) start++
+  while (start <= last && !lines[start]?.text?.trim()) start++
   if (start > last) return null
-  const text = texts[start]!
+  const text = lines[start].text!
   let count = 0
-  for (let at = start; at <= last && count < MAX_VISIBLE_LINES; at++) if (texts[at]) count++
-  let occurrence = 0
-  for (let before = 0; before < start; before++) if (texts[before] === text) occurrence++
-  return { slug, text, occurrence, count }
+  let to = start
+  for (let at = start; at <= last && count < MAX_VISIBLE_LINES; at++) {
+    if (!lines[at].text) continue
+    count++
+    to = at
+  }
+  const seen = { from: start, to, at: transToSeconds(lines[start].startTime) }
+  return { slug, text, occurrence: occurrenceAt(lines, start), count, seen }
 }
 
 export const episodeWindow = (
@@ -791,18 +806,4 @@ export const lastRow = (input: {
     return followUps.questions
   }
   return input.pageQuestions
-}
-
-export interface SentQuestion {
-  text: string
-  known: readonly string[] | null
-}
-
-export const isStored = (messages: readonly Pick<ChatMessage, "id" | "role" | "text">[], sent: SentQuestion) => {
-  if (sent.known === null) {
-    const last = messages.at(-1)
-    return last?.role === "user" && last.text === sent.text
-  }
-  const known = new Set(sent.known)
-  return messages.some(message => message.role === "user" && message.text === sent.text && !known.has(message.id))
 }

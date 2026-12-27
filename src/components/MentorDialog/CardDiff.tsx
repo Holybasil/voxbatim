@@ -35,12 +35,10 @@ const SETTLE_FALLBACK_MS = 350
 
 export const AutoHeight = ({
   children,
-  className,
   contentKey,
   onSettled,
 }: {
   children: ReactNode
-  className?: string
   contentKey: string
   onSettled?: () => void
 }) => {
@@ -97,10 +95,7 @@ export const AutoHeight = ({
       ref={outer}
       onTransitionEnd={ended}
       onTransitionCancel={ended}
-      className={clsx(
-        className,
-        size.animate && "transition-[height] duration-300 ease-spring motion-reduce:transition-none",
-      )}
+      className={clsx(size.animate && "transition-[height] duration-300 ease-spring motion-reduce:transition-none")}
       style={{ overflow: "hidden", height: size.height }}
     >
       <div ref={measure}>{children}</div>

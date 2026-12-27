@@ -36,6 +36,16 @@ describe("readStream", () => {
     expect(last).toEqual({ type: "error", failure: "model" })
   })
 
+  it("says when the first line arrives, before any words", async () => {
+    const seen: string[] = []
+    await readStream(
+      streamOf(['{"type":"delta","text":""}\n', '{"type":"delta","text":"a"}\n', '{"type":"done","payload":1}\n']),
+      text => seen.push(text),
+      () => seen.push("first"),
+    )
+    expect(seen).toEqual(["first", "a"])
+  })
+
   it("returns null when the stream ends without a final line or carries garbage", async () => {
     expect((await collect(['{"type":"delta","text":"a"}\n'])).last).toBeNull()
     expect((await collect(["not json\n"])).last).toBeNull()

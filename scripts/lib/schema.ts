@@ -856,6 +856,12 @@ export const STATEMENTS: Statement[] = [
   created_at         timestamptz NOT NULL DEFAULT now()
 )`,
   },
+  ...["setup_ms", "first_text_ms", "first_visible_ms"].map((name): Statement => ({
+    name,
+    kind: "column",
+    table: MODEL_USAGE_TABLE,
+    sql: `ALTER TABLE model_usage ADD COLUMN IF NOT EXISTS ${name} integer`,
+  })),
   {
     name: "model_usage_by_time",
     kind: "index",

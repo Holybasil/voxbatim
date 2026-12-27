@@ -5,7 +5,8 @@ import { markPaused, markReachable } from "@/stores/notices"
 import { isRecord } from "../../shared/guards.ts"
 import { pausedUntilOf } from "./db-paused"
 import { localDayKey, startOfLocalDay } from "./finished-grid"
-import { MentorError, post } from "./mentor-sync"
+import { MentorError, wait } from "./mentor-exchange"
+import { post } from "./mentor-sync"
 import { json, recheckSession, request } from "./pull"
 import { getQueryClient } from "./query-client"
 import type { AnswerResult, GradeAnswer, StatusResponse, SummaryAnswer, TodayResponse } from "./review-api"
@@ -107,8 +108,6 @@ export const summaryDraftKey = (sessionId: string) => `review-summary:${sessionI
 
 const PENDING_POLL_MS = 2000
 const PENDING_TRIES = 45
-
-export const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 const isGradeAnswer = (value: unknown): value is GradeAnswer =>
   isRecord(value) &&

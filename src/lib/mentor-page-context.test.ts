@@ -11,9 +11,10 @@ import {
   type ReviewToday,
   cleanFollowUps,
   episodeWindow,
+  hasLeftList,
   hiddenAnswersOf,
-  isStored,
   lastRow,
+  leftSince,
   mentionsAnswer,
   pageBlock,
   pageFits,
@@ -184,6 +185,9 @@ describe("reviewOnScreen", () => {
     const hidden = [{ lemmaKey: "go on", sentence: "", names: ["went on"] }]
     expect(mentionsAnswer(hidden, "“Go  On” 在这里是继续的意思")).toBe(true)
     expect(mentionsAnswer(hidden, "he went on talking")).toBe(true)
+    expect(mentionsAnswer([{ lemmaKey: "do not mind", sentence: "", names: ["don't mind"] }], "“don’t mind”")).toBe(
+      true,
+    )
     expect(mentionsAnswer(hidden, "what's going on, go online")).toBe(false)
     expect(mentionsAnswer([], "go on")).toBe(false)
   })
@@ -650,12 +654,15 @@ describe("episodeWindow", () => {
   })
 })
 
+const timed = (texts: readonly (string | undefined)[]) =>
+  texts.map((text, at) => ({ text, startTime: `00:01:${String(at).padStart(2, "0")}.000` }))
+
 describe("spotAt", () => {
   const TEXTS = ["One.", "", "Again.", "Two.", "Again.", "  ", undefined]
 
   it("names the line with its occurrence, as the server finds it", () => {
-    const spot = spotAt("ep", TEXTS, 4)
-    expect(spot).toEqual({ slug: "ep", text: "Again.", occurrence: 1 })
+    const spot = spotAt("ep", timed(TEXTS), 4)
+    expect(spot).toMatchObject({ slug: "ep", text: "Again.", occurrence: 1 })
     const lines = TEXTS.filter((text): text is string => Boolean(text?.trim()))
     expect(episodeWindow(lines, spot!, () => null)?.find(line => line.current)?.text).toBe("Again.")
     expect(episodeWindow(lines, spot!, () => null)?.map(line => line.text)).toEqual([
@@ -667,9 +674,9 @@ describe("spotAt", () => {
   })
 
   it("steps back over a blank line, and past the end to the last line", () => {
-    expect(spotAt("ep", TEXTS, 1)).toEqual({ slug: "ep", text: "One.", occurrence: 0 })
-    expect(spotAt("ep", TEXTS, 99)).toEqual({ slug: "ep", text: "Again.", occurrence: 1 })
-    expect(spotAt("ep", ["", ""], 1)).toBeNull()
+    expect(spotAt("ep", timed(TEXTS), 1)).toMatchObject({ slug: "ep", text: "One.", occurrence: 0 })
+    expect(spotAt("ep", timed(TEXTS), 99)).toMatchObject({ slug: "ep", text: "Again.", occurrence: 1 })
+    expect(spotAt("ep", timed(["", ""]), 1)).toBeNull()
   })
 })
 
@@ -677,22 +684,22 @@ describe("viewSpot", () => {
   const TEXTS = ["One.", "", "Again.", "Two.", "Again.", "Three.", ""]
 
   it("names the first line on screen and counts the lines the server keeps", () => {
-    expect(viewSpot("ep", TEXTS, 2, 5)).toEqual({ slug: "ep", text: "Again.", occurrence: 0, count: 4 })
-    expect(viewSpot("ep", TEXTS, 0, 3)).toEqual({ slug: "ep", text: "One.", occurrence: 0, count: 3 })
+    expect(viewSpot("ep", timed(TEXTS), 2, 5)).toMatchObject({ slug: "ep", text: "Again.", occurrence: 0, count: 4 })
+    expect(viewSpot("ep", timed(TEXTS), 0, 3)).toMatchObject({ slug: "ep", text: "One.", occurrence: 0, count: 3 })
   })
 
   it("starts at the next line when the first one on screen is blank, never one above it", () => {
-    expect(viewSpot("ep", TEXTS, 1, 4)).toEqual({ slug: "ep", text: "Again.", occurrence: 0, count: 3 })
-    expect(viewSpot("ep", TEXTS, 6, 6)).toBeNull()
+    expect(viewSpot("ep", timed(TEXTS), 1, 4)).toMatchObject({ slug: "ep", text: "Again.", occurrence: 0, count: 3 })
+    expect(viewSpot("ep", timed(TEXTS), 6, 6)).toBeNull()
   })
 
   it("counts a repeated first line by its occurrence", () => {
-    expect(viewSpot("ep", TEXTS, 4, 6)).toEqual({ slug: "ep", text: "Again.", occurrence: 1, count: 2 })
+    expect(viewSpot("ep", timed(TEXTS), 4, 6)).toMatchObject({ slug: "ep", text: "Again.", occurrence: 1, count: 2 })
   })
 
   it("stops at ten lines", () => {
     const many = Array.from({ length: 30 }, (_, at) => `Line ${at}.`)
-    expect(viewSpot("ep", many, 3, 25)).toEqual({
+    expect(viewSpot("ep", timed(many), 3, 25)).toMatchObject({
       slug: "ep",
       text: "Line 3.",
       occurrence: 0,
@@ -701,7 +708,7 @@ describe("viewSpot", () => {
   })
 
   it("lines up with the window the server reads", () => {
-    const spot = viewSpot("ep", TEXTS, 1, 5)!
+    const spot = viewSpot("ep", timed(TEXTS), 1, 5)!
     const lines = TEXTS.filter(text => text !== "")
     expect(episodeWindow(lines, spot, () => null)?.map(line => line.text)).toEqual([
       "Again.",
@@ -709,6 +716,55 @@ describe("viewSpot", () => {
       "Again.",
       "Three.",
     ])
+  })
+})
+
+describe("hasLeftList", () => {
+  const on = (kind: "channels" | "notes" | "home") => ({ place: { kind }, visit: 3 })
+
+  it("knows a channel or notes page was left, even once the reader is back on it", () => {
+    expect(hasLeftList(on("channels"), 4)).toBe(true)
+    expect(hasLeftList(on("notes"), 5)).toBe(true)
+    expect(hasLeftList(on("channels"), 3)).toBe(false)
+  })
+
+  it("leaves every other page alone, and no question", () => {
+    expect(hasLeftList(on("home"), 4)).toBe(false)
+    expect(hasLeftList({ place: { kind: "episode", slug: "a" }, visit: 3 }, 4)).toBe(false)
+    expect(hasLeftList(null, 4)).toBe(false)
+  })
+})
+
+describe("leftSince", () => {
+  const LINES = timed(Array.from({ length: 40 }, (_, at) => `Line ${at}.`))
+  const asked = { kind: "episode" as const, ...spotAt("ep", LINES, 10)! }
+  const playing = (line: number) => ({ episode: spotAt("ep", LINES, line), view: null })
+  const scrolled = (first: number, last: number) => ({
+    episode: spotAt("ep", LINES, 10),
+    view: viewSpot("ep", LINES, first, last),
+  })
+
+  it("lets a question be asked again while a line it was asked about is still in reach", () => {
+    expect([10, 12, 15, 5].map(line => leftSince(asked, playing(line)))).toEqual([null, null, null, null])
+    expect(leftSince(asked, scrolled(11, 20))).toBeNull()
+  })
+
+  it("gives the time it was asked at once no line is shared, and nothing on the way back", () => {
+    expect([16, 4, 30].map(line => leftSince(asked, playing(line)))).toEqual([70, 70, 70])
+    expect(leftSince(asked, scrolled(12, 20))).toBe(70)
+    expect(leftSince(asked, playing(11))).toBeNull()
+  })
+
+  it("goes by the first line on screen when the captions were scrolled away", () => {
+    const view = { kind: "episode" as const, ...viewSpot("ep", LINES, 20, 26)! }
+    expect(leftSince(view, playing(10))).toBe(80)
+    expect(leftSince(view, playing(22))).toBeNull()
+  })
+
+  it("never holds back a question from another page or with no line", () => {
+    expect(leftSince({ kind: "review", card: null }, playing(30))).toBeNull()
+    expect(leftSince(null, playing(30))).toBeNull()
+    expect(leftSince(asked, { episode: spotAt("other", LINES, 30), view: null })).toBeNull()
   })
 })
 
@@ -1019,37 +1075,6 @@ describe("lastRow", () => {
     expect(lastRow({ ...base, pending: true })).toEqual([])
     expect(lastRow({ ...base, hidden: true })).toEqual([])
     expect(lastRow({ ...base, view: "practice" })).toEqual([])
-  })
-})
-
-describe("isStored", () => {
-  it("falls back to the last question when the conversation had not loaded at send", () => {
-    const loaded = [
-      { id: "1", role: "user" as const, text: "What was that part about?" },
-      { id: "2", role: "mentor" as const, text: "…" },
-    ]
-    expect(isStored(loaded, { text: "What was that part about?", known: null })).toBe(false)
-    expect(
-      isStored([...loaded, { id: "3", role: "user", text: "What was that part about?" }], {
-        text: "What was that part about?",
-        known: null,
-      }),
-    ).toBe(true)
-  })
-
-  const messages = [
-    { id: "1", role: "user" as const, text: "What was that part about?" },
-    { id: "2", role: "mentor" as const, text: "…" },
-  ]
-
-  it("tells a question asked again from the one already stored", () => {
-    expect(isStored(messages, { text: "What was that part about?", known: ["1", "2"] })).toBe(false)
-    expect(
-      isStored([...messages, { id: "3", role: "user", text: "What was that part about?" }], {
-        text: "What was that part about?",
-        known: ["1", "2"],
-      }),
-    ).toBe(true)
   })
 })
 

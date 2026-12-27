@@ -6,6 +6,8 @@ import {
   diffBase,
   effectiveSource,
   expressionFor,
+  jumpSource,
+  newestWith,
   placeSources,
   revisionEnrich,
   revisionLemma,
@@ -67,6 +69,14 @@ const withReplies = sourcesOf(
 const onlyInReplies = sourcesOf([], [reply("a", [revisedA]), reply("b", [revisedB])])
 const revisedC = expression({ note_zh: "追问 C" })
 const threeReplies = sourcesOf([], [reply("a", [revisedA]), reply("b", [revisedB]), reply("c", [revisedC])])
+
+describe("newestWith", () => {
+  it("is the last reply with the expression, however many came before", () => {
+    expect(newestWith(threeReplies, SPAN)).toBe("c")
+    expect(newestWith(withReplies, "in my brain")).toBe("b")
+    expect(newestWith(withReplies, "nothing")).toBeNull()
+  })
+})
 
 describe("effectiveSource", () => {
   it("is the analysis for a card saved from it", () => {
@@ -138,8 +148,17 @@ describe("cardState", () => {
     expect(cardState(unit("b"), null, withReplies, SPAN)).toBe("saved")
   })
 
-  it("is saved on the follow-up card the saved card already uses", () => {
-    expect(cardState(unit("a"), "a", withReplies, SPAN)).toBe("saved")
+  it("is synced on the newest follow-up card once the saved card uses it and the analysis shows the expression", () => {
+    expect(cardState(unit("b"), "b", withReplies, SPAN)).toBe("synced")
+  })
+
+  it("folds the follow-up card in use as an older one once a newer answer revises it", () => {
+    expect(cardState(unit("a"), "a", withReplies, SPAN)).toBe("superseded")
+  })
+
+  it("keeps the follow-up card in use open when the analysis never had the expression, newest or not", () => {
+    expect(cardState(unit("b"), "b", onlyInReplies, SPAN)).toBe("saved")
+    expect(cardState(unit("a"), "a", onlyInReplies, SPAN)).toBe("saved")
   })
 
   it("reads an old card saved from a reply, whose source was never recorded, as the newest reply's version", () => {
@@ -156,9 +175,25 @@ describe("cardState", () => {
     expect(cardState(unit("a"), "a", renamed, SPAN)).toBe("updatable")
   })
 
-  it("is saved when the follow-up card's lemma differs from the saved one only in case or placeholders", () => {
+  it("is synced when the follow-up card's lemma differs from the saved one only in case or placeholders", () => {
     const same = sourcesOf([original], [reply("a", [expression({ lemma: "Record sth everything that activates" })])])
-    expect(cardState(unit("a"), "a", same, SPAN)).toBe("saved")
+    expect(cardState(unit("a"), "a", same, SPAN)).toBe("synced")
+  })
+})
+
+describe("jumpSource", () => {
+  it("is the analysis card once the newest follow-up card is synced, from that card and from older ones", () => {
+    expect(jumpSource(unit("b"), withReplies, SPAN)).toBe("")
+  })
+
+  it("is the newest follow-up card while the saved card still uses an earlier version", () => {
+    expect(jumpSource(unit(""), withReplies, SPAN)).toBe("b")
+    expect(jumpSource(unit("a"), withReplies, SPAN)).toBe("b")
+  })
+
+  it("is the newest follow-up card, updated to or not, when the analysis never had the expression", () => {
+    expect(jumpSource(unit("b"), onlyInReplies, SPAN)).toBe("b")
+    expect(jumpSource(unit("a"), onlyInReplies, SPAN)).toBe("b")
   })
 })
 

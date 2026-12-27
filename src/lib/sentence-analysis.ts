@@ -2,12 +2,15 @@ import { inert } from "../../shared/inert.ts"
 import { lemmaKey } from "../../shared/lemma-key.ts"
 import contract from "../../shared/sentence-analysis.json"
 import { type JsonSchema, matchesSchema, placeExpressions } from "../../shared/sentence-analysis.ts"
-import type { SavedBeforeItem } from "./learner-context"
 import { text } from "./units-payload"
 import { type UnitEnrich } from "./units-store"
 
 export const ANALYZE_SCHEMA: JsonSchema = contract.analyze.schema
 export const ASK_SCHEMA: JsonSchema = contract.ask.schema
+const STORED_ANALYSIS_SCHEMA: JsonSchema = {
+  ...contract.analyze.schema,
+  properties: { ...contract.analyze.schema.properties, ...contract.analyze.retiredProperties },
+}
 export const ANALYZE_MODEL_SCHEMA: JsonSchema = {
   ...contract.analyze.schema,
   required: [...contract.analyze.schema.required, ...Object.keys(contract.analyze.learnerProperties)],
@@ -42,7 +45,7 @@ export interface Expression {
 }
 
 export interface Analysis {
-  translation_zh: string
+  translation_zh?: string
   meaning_zh: string
   clean_en: string
   expressions: Expression[]
@@ -50,12 +53,7 @@ export interface Analysis {
   confusables: { words: string[]; note_zh: string }[]
 }
 
-export interface LearnerPicks {
-  saved_before: { id: string; relation: string }[]
-  based_on: string[]
-}
-
-export type ModelAnalysis = Analysis & LearnerPicks
+export type ModelAnalysis = Analysis & { based_on: string[] }
 
 export interface AskReply {
   entries_to_give: string[]
@@ -79,24 +77,19 @@ export interface MentorMessage {
   expressions: PlacedExpression[]
   basedOn: string[]
   createdAt: string
-}
-
-export interface AnalysisContext {
-  savedBefore: SavedBeforeItem[]
-  basedOn: string[]
+  stopped?: boolean
 }
 
 export type AnalysisAnswer =
-  | { status: "done"; analysis: PlacedAnalysis; messages: MentorMessage[]; context?: AnalysisContext | null }
-  | { status: "pending" }
+  { status: "done"; analysis: PlacedAnalysis; messages: MentorMessage[] } | { status: "pending" }
 
-export const isAnalysis = (value: unknown): value is Analysis => matchesSchema(value, ANALYZE_SCHEMA)
+export const isAnalysis = (value: unknown): value is Analysis => matchesSchema(value, STORED_ANALYSIS_SCHEMA)
 
 export const isModelAnalysis = (value: unknown): value is ModelAnalysis => matchesSchema(value, ANALYZE_MODEL_SCHEMA)
 
-export const splitModelAnalysis = (value: ModelAnalysis): { analysis: Analysis; picks: LearnerPicks } => {
-  const { saved_before, based_on, ...analysis } = value
-  return { analysis, picks: { saved_before, based_on } }
+export const splitModelAnalysis = (value: ModelAnalysis): { analysis: Analysis; basedOn: string[] } => {
+  const { based_on, ...analysis } = value
+  return { analysis, basedOn: based_on }
 }
 
 export const isAskReply = (value: unknown): value is AskReply => matchesSchema(value, ASK_SCHEMA)
@@ -122,7 +115,6 @@ export const draftAnalysis = (partial: unknown, sentence: string): PlacedAnalysi
   const closed = (key: string) => present.indexOf(key) !== -1 && present.indexOf(key) < present.length - 1
   const text = (key: string) => (typeof record[key] === "string" ? (record[key] as string) : "")
   return {
-    translation_zh: text("translation_zh"),
     meaning_zh: text("meaning_zh"),
     clean_en: closed("clean_en") ? text("clean_en") : sentence,
     expressions: placeExpressions(
@@ -160,6 +152,7 @@ export const MAX_CONTEXT_LINES = 2
 export const MAX_LINE_LENGTH = 4000
 export const MAX_QUESTION_LENGTH = 1000
 export const MAX_NAME_LENGTH = 300
+export const MAX_STOPPED_LENGTH = 8000
 
 export interface AnalysisRequest {
   slug: string
@@ -170,10 +163,22 @@ export interface AnalysisRequest {
 }
 
 export interface AskRequest {
+  id: string
   slug: string
   sentenceText: string
   question: string
 }
+
+export interface StopRequest {
+  id: string
+  slug: string
+  sentenceText: string
+  text: string
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+
+export const askId = (value: unknown) => (typeof value === "string" && UUID.test(value) ? value : null)
 
 const lines = (value: unknown) => {
   if (value === undefined) return []
@@ -200,8 +205,19 @@ export const parseAskRequest = (body: unknown): AskRequest | null => {
   const slug = text(raw.slug, 200)
   const sentenceText = text(raw.sentenceText, MAX_LINE_LENGTH)
   const question = text(raw.question, MAX_QUESTION_LENGTH)
-  if (!slug || !sentenceText || !question) return null
-  return { slug, sentenceText, question: question.trim() }
+  const id = raw.id === undefined ? crypto.randomUUID() : askId(raw.id)
+  if (!slug || !sentenceText || !question || !id) return null
+  return { id, slug, sentenceText, question: question.trim() }
+}
+
+export const parseStopRequest = (body: unknown): StopRequest | null => {
+  if (typeof body !== "object" || body === null) return null
+  const raw = body as Record<string, unknown>
+  const id = askId(raw.id)
+  const slug = text(raw.slug, 200)
+  const sentenceText = text(raw.sentenceText, MAX_LINE_LENGTH)
+  if (!id || !slug || !sentenceText || typeof raw.text !== "string" || raw.text.length > MAX_STOPPED_LENGTH) return null
+  return { id, slug, sentenceText, text: raw.text }
 }
 
 export const askMessage = (input: {
@@ -212,10 +228,12 @@ export const askMessage = (input: {
   goal?: string | null
   history: { role: "user" | "assistant"; content: string; expressions?: Expression[] }[]
   question: string
-}) =>
-  [
+}) => {
+  const analysis: Partial<Analysis> = { ...input.analysis }
+  delete analysis.translation_zh
+  return [
     `<sentence>${input.sentenceText}</sentence>`,
-    `<analysis>\n${JSON.stringify(input.analysis)}\n</analysis>`,
+    `<analysis>\n${JSON.stringify(analysis)}\n</analysis>`,
     `<saved>\n${JSON.stringify(input.saved)}\n</saved>`,
     `<related>\n${(input.related ?? []).map(record => `[${record.id}] ${record.text}`).join("\n")}\n</related>`,
     `<goal>${inert(input.goal ?? "")}</goal>`,
@@ -228,6 +246,7 @@ export const askMessage = (input: {
       .join("\n\n")}\n</history>`,
     `<question>${inert(input.question)}</question>`,
   ].join("\n")
+}
 
 export type MentorStage = "reading" | "ready" | "split"
 
@@ -241,6 +260,8 @@ export const mentorStage = (input: {
   return input.messageCount > 0 || input.asking || input.askFailed ? "split" : "ready"
 }
 
+export const ONE_MORE_SECOND = "One more second…"
+
 export const mentorStatus = (input: {
   failed: boolean
   done: boolean
@@ -249,7 +270,7 @@ export const mentorStatus = (input: {
   generated: boolean
 }) => {
   if (input.failed) return "Hmm, that didn’t work"
-  if (!input.done) return input.stored ? "Fetching…" : "One more second…"
+  if (!input.done) return input.stored ? "Fetching…" : ONE_MORE_SECOND
   if (input.thinking !== null) return input.thinking
   return input.generated ? "Full explanation arrived!" : "Here’s what you viewed."
 }

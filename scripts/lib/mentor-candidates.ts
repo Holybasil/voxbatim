@@ -1,3 +1,4 @@
+import { containsWords } from "../../shared/review.ts"
 import { tokensOf } from "./library-matches.ts"
 import { TIER_RANK, cardKey } from "./tiers.ts"
 
@@ -113,17 +114,9 @@ export const toSeconds = stamp => {
   return Number(h) * 3600 + Number(m) * 60 + Number(s) + Number(`0.${frac}`)
 }
 
-const containsNeedle = (tokens, needle) => {
-  outer: for (let at = 0; at + needle.length <= tokens.length; at++) {
-    for (let i = 0; i < needle.length; i++) if (tokens[at + i] !== needle[i]) continue outer
-    return true
-  }
-  return false
-}
-
 const needlesOf = forms => forms.map(tokensOf).filter(tokens => tokens.length > 0)
 
-export const lineHasForm = (tokens, forms) => needlesOf(forms).some(needle => containsNeedle(tokens, needle))
+export const lineHasForm = (tokens, forms) => needlesOf(forms).some(needle => containsWords(tokens, needle))
 
 const escapeRegex = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 

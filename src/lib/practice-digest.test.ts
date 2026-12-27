@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { chatMessage, parseChatRequest, reviewOnPage } from "./mentor-panel-prompts"
+import { chatMessage, parseChatRequest, parseChatStopRequest, reviewOnPage } from "./mentor-panel-prompts"
 import { type DigestAttempt, digestLabel, practiceDigest } from "./practice-digest"
 
 const attempt = (item: string, correct: boolean): DigestAttempt => ({
@@ -43,6 +43,21 @@ describe("practiceDigest", () => {
   })
 })
 
+const ID = "0b6f3c0e-1c1a-4a52-9d0e-6a5f0c2b7d11"
+
+describe("parseChatStopRequest", () => {
+  const day = { dayStart: "2026-11-20T16:00:00.000Z", dayEnd: "2026-11-21T16:00:00.000Z" }
+
+  it("takes the page's conversation or a practice, never neither", () => {
+    const place = { kind: "episode", slug: "ep" }
+    expect(parseChatStopRequest({ id: ID, text: "半", place, ...day })).toEqual({ id: ID, text: "半", place })
+    expect(parseChatStopRequest({ id: ID, text: "", sessionId: "s" })).toEqual({ id: ID, text: "", sessionId: "s" })
+    expect(parseChatStopRequest({ id: ID, text: "" })).toBeNull()
+    expect(parseChatStopRequest({ id: "q1", text: "", sessionId: "s" })).toBeNull()
+    expect(parseChatStopRequest({ id: ID, text: "x".repeat(8001), sessionId: "s" })).toBeNull()
+  })
+})
+
 describe("parseChatRequest", () => {
   const dayStart = "2026-11-20T16:00:00.000Z"
   const dayEnd = "2026-11-21T16:00:00.000Z"
@@ -55,8 +70,9 @@ describe("parseChatRequest", () => {
       dayStart: new Date(dayStart),
       dayEnd: new Date(dayEnd),
     })
-    expect(parseChatRequest({ action: "send", text: " hi ", place, dayStart, dayEnd })).toEqual({
+    expect(parseChatRequest({ action: "send", id: ID, text: " hi ", place, dayStart, dayEnd })).toEqual({
       action: "send",
+      id: ID,
       text: "hi",
       place,
       dayStart: new Date(dayStart),

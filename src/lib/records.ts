@@ -56,7 +56,6 @@ export interface SavedRow {
 export interface ExplainedRow {
   slug: string
   sentenceText: string
-  translation: string | null
   marks: string[]
 }
 

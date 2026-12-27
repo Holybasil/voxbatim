@@ -1,3 +1,4 @@
+import type { LibraryFiles } from "./library-files"
 import { type ReviewRow, type ReviewSection, WEAKNESS_NAMES, shadowPhrase } from "./mentor-overview"
 import type { ConfusableGroup } from "./mentor-page-context"
 import { rowLabel } from "./practice-flow"
@@ -24,6 +25,7 @@ export interface RecordsPage {
 }
 
 type NameOf = (slug: string) => string
+type TranslationOf = LibraryFiles["translationOf"]
 
 const minutes = (seconds: number) => Math.round(seconds / 60)
 
@@ -80,6 +82,7 @@ export const recordsPage = (
     | { target: Extract<RecordsTarget, { kind: "week" }>; week: RecordsWeek; saved: SavedRow[] },
   nameOf: NameOf,
   groups: ConfusableGroup[],
+  translationOf: TranslationOf,
 ): RecordsPage => {
   if ("day" in input) {
     const { day } = input
@@ -93,7 +96,7 @@ export const recordsPage = (
       explained: day.explained.map(row => ({
         episode: nameOf(row.slug),
         line: row.sentenceText,
-        translation: row.translation,
+        translation: translationOf(row.slug, row.sentenceText),
         marked: row.marks,
       })),
       summary: day.note?.comment ?? null,

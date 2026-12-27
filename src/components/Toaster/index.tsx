@@ -11,9 +11,9 @@ import { useNotices } from "@/stores/notices"
 /**
  * Renders whatever has been queued through Toast.useToastManager.
  *
- * Must sit inside a Toast.Provider. This project mounts one on the episode page and one on
- * Records' Saved tab, where the mentor dialog raises them, rather than app-wide: a global provider would
- * put an empty viewport on the home page for nothing.
+ * Must sit inside a Toast.Provider. This project mounts one on the episode page, one on
+ * Records' Saved tab, where the mentor dialog raises them, and one in the mentor panel, rather than
+ * app-wide: a global provider would put an empty viewport on the home page for nothing.
  *
  * aria-live and the announcement priority come from Base UI. The viewport is a landmark, so a
  * screen-reader user can jump to it with F6 rather than having to catch it before it times out.

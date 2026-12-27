@@ -1,6 +1,6 @@
 import { type ExerciseKind, clozeParts, pickExercise } from "../../shared/review.ts"
+import type { MentorFailure } from "./mentor-exchange"
 import type { ReviewToday } from "./mentor-page-context"
-import type { MentorFailure } from "./mentor-sync"
 import type { ModelCause } from "./model-cause"
 import { type PlanItem, type ReviewPlan, SOON_MS } from "./review-plan"
 import { isReviewState } from "./review-state"

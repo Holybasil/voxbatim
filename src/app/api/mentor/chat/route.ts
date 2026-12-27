@@ -1,9 +1,11 @@
+import { answerStore, putRow } from "@/lib/answer-rows"
+import { answerQuestion } from "@/lib/ask-stop"
 import { type Sql, db } from "@/lib/db"
 import { loadEpisodeNames } from "@/lib/episode-names"
 import { basedOnLabels } from "@/lib/learner-context"
-import { loadLibrary } from "@/lib/library-files"
+import { type LibraryFiles, loadLibrary } from "@/lib/library-files"
 import { readConfusableLinks } from "@/lib/link-db"
-import { HISTORY_TURNS, chargeModelCall } from "@/lib/mentor-db"
+import { HISTORY_TURNS, chargeModelCall, refundModelCall } from "@/lib/mentor-db"
 import { readListening, readNoteCounts, readNotesById, readNotesListening } from "@/lib/mentor-list-db"
 import {
   channelPage,
@@ -37,17 +39,19 @@ import { REVIEW_RECORD_ID, readsDay, todaysReview } from "@/lib/mentor-review-to
 import { historySince, scopeOf, scopeSessionId } from "@/lib/mentor-scope"
 import {
   type ChatContext,
-  deleteChat,
+  chatTable,
   ensureScopeSession,
-  insertChat,
+  notePage,
   readChat,
   readChatContext,
 } from "@/lib/mentor-session-db"
 import { streamResponse } from "@/lib/mentor-stream"
+import { utcDay } from "@/lib/model-fuse"
 import type { RecordsTarget } from "@/lib/records"
 import { readRecordsDay, readRecordsWeek, readSavedIn } from "@/lib/records-db"
 import { failure, requireUser, storageFailure, unavailable } from "@/lib/require-user"
 import { readAnsweredLemmas, readDay, readToday } from "@/lib/review-db"
+import { draftReply } from "@/lib/sentence-analysis"
 import { refuseNotSetUp } from "@/lib/set-up"
 
 import { LEARNER_ZONE } from "../../../../../shared/day.ts"
@@ -88,7 +92,8 @@ const readPeriod = async (sql: Sql, userId: string, target: RecordsTarget) => {
     return {
       review: day.review,
       saved: day.saved,
-      page: (nameOf: NameOf, groups: ConfusableGroup[]) => recordsPage({ target, day }, nameOf, groups),
+      page: (nameOf: NameOf, groups: ConfusableGroup[], translationOf: LibraryFiles["translationOf"]) =>
+        recordsPage({ target, day }, nameOf, groups, translationOf),
     }
   }
   const week = await readRecordsWeek(sql, userId, LEARNER_ZONE, target.start)
@@ -96,7 +101,8 @@ const readPeriod = async (sql: Sql, userId: string, target: RecordsTarget) => {
   return {
     review: week.review,
     saved,
-    page: (nameOf: NameOf, groups: ConfusableGroup[]) => recordsPage({ target, week, saved }, nameOf, groups),
+    page: (nameOf: NameOf, groups: ConfusableGroup[], translationOf: LibraryFiles["translationOf"]) =>
+      recordsPage({ target, week, saved }, nameOf, groups, translationOf),
   }
 }
 
@@ -118,6 +124,7 @@ const recordsContent = async (
     const records = read.page(
       slug => library.episodeName(slug) ?? slug,
       periodGroups(confusable.links, confusable.saved, period),
+      library.translationOf,
     )
     return { content: { kind: "records", records }, lemmas: new Set(period.keys()) }
   } catch (error) {
@@ -223,9 +230,21 @@ export const POST = async (request: Request) => {
   let page: PageContent | null
   let review: Awaited<ReturnType<typeof reviewContent>>
   let question: ChatMessage
+  const table = chatTable(sessionId)
+  const store = answerStore(sql, table, userId, input.id)
+  const day = utcDay(Date.now())
+  let charged = false
+  let stored = false
   try {
-    if (!(await chargeModelCall(sql, userId))) return failure("fuse", 429)
+    if (!(await chargeModelCall(sql, userId, day))) return failure("fuse", 429)
+    charged = true
     await ensureScopeSession(sql, userId, sessionId)
+    const asked = await putRow(sql, table, userId, { id: input.id, role: "user", text: input.text, body: null })
+    if (!asked) {
+      await refundModelCall(sql, userId, day)
+      return failure("already asked", 400)
+    }
+    stored = true
     const records = input.page?.kind === "records" ? await recordsContent(sql, userId, input.page) : null
     const { place } = input
     const hidden =
@@ -241,67 +260,62 @@ export const POST = async (request: Request) => {
         : []
     const episodeNames = await loadEpisodeNames()
     ;[history, context, page, review] = await Promise.all([
-      readChat(sql, userId, sessionId, since, HISTORY_TURNS).then(rows => withoutAnswers(rows, hidden)),
+      readChat(sql, userId, sessionId, since, HISTORY_TURNS + 1).then(rows =>
+        withoutAnswers(
+          rows.filter(row => row.id !== input.id),
+          hidden,
+        ),
+      ),
       readChatContext(sql, userId, input.text, input, episodeNames, hidden, records?.lemmas ?? null),
       records ? records.content : pageContent(sql, userId, input.page),
       reviewContent(sql, userId, input.page?.kind === "review" ? input.page.today : undefined, hidden),
     ])
-    question = await insertChat(sql, {
-      userId,
-      sessionId,
-      role: "user",
-      body: page ? { text: input.text, page: pageSummary(page) } : { text: input.text },
-    })
+    question = (page && (await notePage(sql, userId, input.id, pageSummary(page)))) ?? asked
   } catch (error) {
+    if (stored) await store.fail(true).catch(() => {})
+    else if (charged) await refundModelCall(sql, userId, day).catch(() => {})
     return unavailable("mentor chat storage", error)
   }
 
   return streamResponse(async send => {
-    let reply: Awaited<ReturnType<typeof answerInChat>>
     try {
-      reply = await answerInChat(
-        {
-          goal: context.goal,
-          profile: context.profile,
-          saved: context.saved,
-          practice: context.practice,
-          review: reviewOnPage(input.place, review?.record ?? null),
-          shadowing: context.shadowing,
-          history: history.map(message => ({ role: message.role, text: message.text, page: message.page })),
-          page,
-          fromPractice: input.fromPractice,
-          message: input.text,
+      await answerQuestion({
+        store,
+        question,
+        ask: async (onText, signal) => {
+          const reply = await answerInChat(
+            {
+              goal: context.goal,
+              profile: context.profile,
+              saved: context.saved,
+              practice: context.practice,
+              review: reviewOnPage(input.place, review?.record ?? null),
+              shadowing: context.shadowing,
+              history: history.map(message => ({ role: message.role, text: message.text, page: message.page })),
+              page,
+              fromPractice: input.fromPractice,
+              message: input.text,
+            },
+            { sql, userId },
+            { onText, signal },
+          )
+          return reply.value
         },
-        { sql, userId },
-      )
-    } catch (error) {
-      console.error("mentor chat model:", error)
-      await deleteChat(sql, userId, question.id).catch(() => {})
-      send({ type: "error", failure: "model" })
-      return
-    }
-
-    try {
-      const answer = await insertChat(sql, {
-        userId,
-        sessionId,
-        role: "mentor",
-        body: {
-          text: reply.value.answer_zh,
-          basedOn: basedOnLabels(
-            reply.value.based_on,
-            review?.label ? new Map([...context.labels, [REVIEW_RECORD_ID, review.label]]) : context.labels,
-          ),
-        },
-      })
-      send({
-        type: "done",
-        payload: { messages: [question, answer], followUps: cleanFollowUps(reply.value.follow_ups) },
+        draft: draftReply,
+        settle: reply => ({
+          text: reply.answer_zh,
+          body: {
+            basedOn: basedOnLabels(
+              reply.based_on,
+              review?.label ? new Map([...context.labels, [REVIEW_RECORD_ID, review.label]]) : context.labels,
+            ),
+            followUps: cleanFollowUps(reply.follow_ups),
+          },
+        }),
+        send,
       })
     } catch (error) {
-      const failed = await storageFailure("mentor chat storage", error)
-      await deleteChat(sql, userId, question.id).catch(() => {})
-      send({ type: "error", ...failed })
+      send({ type: "error", ...(await storageFailure("mentor chat storage", error)) })
     }
   })
 }

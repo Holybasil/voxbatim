@@ -8,9 +8,9 @@ import {
   emptyRelated,
   entryOf,
   intoLanes,
+  placedLanes,
   presentRelations,
   recordsMatch,
-  relatedLanes,
   relatedOf,
   relatedShape,
   resolveEntry,
@@ -103,7 +103,7 @@ describe("relatedOf", () => {
     expect(relatedOf("b", UNITS, MAP).near.find(r => r.lemmaKey === "a")?.note).toBe("a for b")
   })
 
-  it("shows at most four per relation, the side's own ranks first, unranked last by name", () => {
+  it("shows at most four per relation, the side's own ranks first, unranked last, newest save first", () => {
     const others = ["p", "q", "r", "s", "t", "u"]
     const map: LinkMap = {
       links: [
@@ -118,6 +118,12 @@ describe("relatedOf", () => {
     const units = [unit("a1", "a"), ...others.map(key => unit(`${key}1`, key))]
     expect(relatedOf("a", units, map).near.map(r => r.lemmaKey)).toEqual(["q", "s", "p", "u"])
     expect(relatedOf("u", units, map).near.map(r => r.lemmaKey)).toEqual(["a"])
+    const fewer = [
+      unit("r1", "r", "2026-11-02T00:00:00.000Z"),
+      unit("s1", "s"),
+      unit("t1", "t", "2026-11-09T00:00:00.000Z"),
+    ]
+    expect(relatedOf("a", fewer, map).near.map(r => r.lemmaKey)).toEqual(["s", "t", "r"])
   })
 
   it("is empty for an expression with no links", () => {
@@ -161,7 +167,7 @@ describe("intoLanes", () => {
   })
 })
 
-describe("relatedLanes", () => {
+describe("placedLanes", () => {
   const item = (lemmaKey: string) => ({ lemmaKey, label: lemmaKey, note: null, units: [] })
   const related: Related = {
     ...emptyRelated(),
@@ -173,7 +179,8 @@ describe("relatedLanes", () => {
   const shapeOf = (value: Related) => relatedShape(value, presentRelations(value))
   const lanesOf = (value: Related, wide: boolean, placed: PlacedLanes | undefined) => {
     const present = presentRelations(value)
-    return relatedLanes(value, present, relatedShape(value, present), wide, placed)
+    const sizes = present.map(relation => value[relation].length)
+    return placedLanes(present, sizes, relatedShape(value, present), wide, placed)
   }
 
   it("lists the relations that have neighbours, in fixed order", () => {

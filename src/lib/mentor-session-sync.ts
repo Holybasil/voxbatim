@@ -1,14 +1,4 @@
-import {
-  type Mutation,
-  queryOptions,
-  skipToken,
-  useMutation,
-  useMutationState,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
-
-import { useCallback } from "react"
+import { queryOptions, skipToken, useQuery } from "@tanstack/react-query"
 
 import { createWordAudioCache, releaseWordAudio } from "@/hooks/use-word-audio"
 import { useMentorPanel } from "@/stores/mentor-panel"
@@ -21,36 +11,39 @@ import {
 } from "@/stores/mentor-sessions"
 import { usePageContext } from "@/stores/page-context"
 
+import { answerIdOf, isAnswering } from "./ask-phase"
+import { type Asked, REREAD_FOR_MS, createAskTurns, mergeMessages } from "./ask-turns"
+import { exchange } from "./mentor-exchange"
 import { readListView } from "./mentor-list-view"
 import type { PractiseRow } from "./mentor-overview"
-import { type FromPractice, type PageRequest, cleanFollowUps, pageToSend } from "./mentor-page-context"
+import { type FromPractice, type PageRequest, hasLeftList, leftSince, pageToSend } from "./mentor-page-context"
 import type { ChatMessage } from "./mentor-panel-prompts"
 import { PANEL_KEY, invalidateOverview } from "./mentor-panel-sync"
 import { type Place, placeOf, scopeOf } from "./mentor-scope"
-import { type MentorFailure, failureOf, post } from "./mentor-sync"
-import { MENTOR_NOT_SET_UP } from "./not-set-up"
-import { type LessonExample, type PublicQuestion, isAnswerAttempt, nextItems, rowLabel } from "./practice-flow"
+import {
+  type LessonExample,
+  type PublicQuestion,
+  draftPracticeReply,
+  isAnswerAttempt,
+  nextItems,
+  rowLabel,
+} from "./practice-flow"
+import { getQueryClient } from "./query-client"
 import { invalidateRecords } from "./records-sync"
 import { localDay } from "./review-sync"
+import { MAX_STOPPED_LENGTH, draftReply } from "./sentence-analysis"
 import { createShadowKept } from "./shadow-kept"
 import { type PractiseWord, choose, startShadow } from "./shadow-practice"
+import { newId } from "./units-store"
 
 const PRACTICE_ENDPOINT = "/api/mentor/practice"
 const CHAT_ENDPOINT = "/api/mentor/chat"
-const DRAFT_KEY = "mentor-panel"
+const CHAT_STOP_ENDPOINT = "/api/mentor/chat/stop"
 const RETURN_TO_CHAT_MS = 1500
 
 export const MAIN_KEY = [...PANEL_KEY, "main"] as const
-const SEND_KEY = ["mentor-send"] as const
 
 export const chatKey = (scope: string) => [...MAIN_KEY, scope] as const
-
-export const USED_UP = "The mentor has done all it can for today."
-export const FAILED = "Hmm, that didn’t work."
-
-const NOTICES: Partial<Record<MentorFailure, string>> = { fuse: USED_UP, "not-set-up": MENTOR_NOT_SET_UP }
-
-const noticeOf = (error: unknown) => NOTICES[failureOf(error)] ?? null
 
 interface ItemPayload {
   sessionId: string
@@ -136,7 +129,6 @@ const settle = (token: number, entries: PracticeEntry[] = []) => {
   if (!live(token)) return
   sessions().updatePractice(practice => ({
     busy: false,
-    thinking: false,
     entries: [...practice.entries, ...entries],
   }))
 }
@@ -160,18 +152,17 @@ export const startPractice = async (input: {
     finished: [],
     entries: [],
     busy: true,
-    thinking: false,
     ended: false,
   })
   useMentorPanel.getState().setView({ kind: "practice" })
   try {
-    const payload = (await post(
-      PRACTICE_ENDPOINT,
-      { action: "start", overviewId: input.overviewId, profileId: input.row.profileId },
-      DRAFT_KEY,
-    )) as ItemPayload
+    const payload = (await exchange(PRACTICE_ENDPOINT, {
+      action: "start",
+      overviewId: input.overviewId,
+      profileId: input.row.profileId,
+    })) as ItemPayload
     if (!live(token)) {
-      post(PRACTICE_ENDPOINT, { action: "end", sessionId: payload.sessionId }, DRAFT_KEY).catch(() => undefined)
+      exchange(PRACTICE_ENDPOINT, { action: "end", sessionId: payload.sessionId }).catch(() => undefined)
       return
     }
     applyItem(token, payload)
@@ -182,7 +173,8 @@ export const startPractice = async (input: {
 
 const answer = async (token: number, input: { choice: number | null; text: string | null }) => {
   const practice = sessions().practice
-  if (!practice?.sessionId || !practice.open || practice.busy) return false
+  if (!practice?.sessionId || !practice.open || practiceBusy(practice)) return false
+  practiceAsks.clear(practice.sessionId)
   const question = practice.open
   const shown =
     input.choice !== null && question.type !== "cloze" ? (question.options[input.choice] ?? "") : (input.text ?? "")
@@ -192,17 +184,13 @@ const answer = async (token: number, input: { choice: number | null; text: strin
   }))
   let payload: AnswerPayload
   try {
-    payload = (await post(
-      PRACTICE_ENDPOINT,
-      {
-        action: "answer",
-        sessionId: practice.sessionId,
-        lessonId: question.lessonId,
-        questionId: question.id,
-        answer: input,
-      },
-      DRAFT_KEY,
-    )) as AnswerPayload
+    payload = (await exchange(PRACTICE_ENDPOINT, {
+      action: "answer",
+      sessionId: practice.sessionId,
+      lessonId: question.lessonId,
+      questionId: question.id,
+      answer: input,
+    })) as AnswerPayload
   } catch {
     settle(token, [mentorLine("Couldn’t check that. Try again.", "alert")])
     return true
@@ -237,49 +225,80 @@ export const answerChoice = (choice: number) => answer(generation, { choice, tex
 const practiceQuestionText = (question: PublicQuestion) =>
   question.type === "meaning" ? question.sentence : `${question.before}___${question.after}`
 
-const askInPractice = async (token: number, text: string) => {
-  const practice = sessions().practice
-  if (!practice?.sessionId || practice.busy || practice.ended) return false
-  sessions().updatePractice(current => ({
-    busy: true,
-    thinking: true,
-    entries: [...current.entries, { kind: "me", id: entryId(), text }],
-  }))
-  try {
-    const payload = (await post(
-      PRACTICE_ENDPOINT,
-      {
-        action: "ask",
-        sessionId: practice.sessionId,
-        item: practice.current.label,
-        lessonId: practice.lessonId,
-        questionId: practice.open?.id ?? null,
-        text,
-      },
-      DRAFT_KEY,
-    )) as { reply: string; outOfScope: boolean }
-    settle(token, [
-      payload.outOfScope
-        ? {
-            kind: "redirect",
-            id: entryId(),
-            text,
-            used: false,
-            item: practice.current.label,
-            question: practice.open ? practiceQuestionText(practice.open) : null,
-          }
-        : mentorLine(payload.reply || FAILED),
-    ])
-  } catch (error) {
-    const notice = noticeOf(error)
-    settle(token, [notice ? mentorLine(notice) : mentorLine(FAILED, "alert")])
+interface PracticeAsk extends Asked {
+  token: number
+  sessionId: string
+  item: string
+  lessonId: string | null
+  questionId: string | null
+  open: string | null
+}
+
+const isChatMessage = (value: unknown): value is ChatMessage => {
+  if (typeof value !== "object" || value === null) return false
+  const message = value as Record<string, unknown>
+  return (
+    typeof message.id === "string" &&
+    (message.role === "user" || message.role === "mentor") &&
+    typeof message.text === "string"
+  )
+}
+
+const askedEntry = (request: PracticeAsk, message: ChatMessage): PracticeEntry => {
+  const { id, text } = message
+  if (message.role === "user") return { kind: "me", id, text, asked: true }
+  if (!message.outOfScope) return { kind: "mentor", id, text, asked: true, stopped: message.stopped }
+  return {
+    kind: "redirect",
+    id,
+    text: request.question,
+    used: false,
+    item: request.item,
+    question: request.open,
+    asked: true,
   }
+}
+
+export const practiceAsks = createAskTurns<PracticeAsk, ChatMessage>({
+  keyOf: request => request.sessionId,
+  ask: ({ id, sessionId, item, lessonId, questionId, question }, listening) =>
+    exchange(
+      PRACTICE_ENDPOINT,
+      { action: "ask", id, sessionId, item, lessonId, questionId, text: question },
+      listening,
+    ),
+  stop: ({ id, sessionId }, text, signal) =>
+    exchange(CHAT_STOP_ENDPOINT, { id, sessionId, text: text.slice(0, MAX_STOPPED_LENGTH) }, { signal }),
+  draft: draftPracticeReply,
+  isMessage: isChatMessage,
+  put: (request, messages) => append(request.token, ...messages.map(message => askedEntry(request, message))),
+  drop: () => {},
+  read: null,
+  staysFailed: () => true,
+})
+
+const askInPractice = (token: number, text: string) => {
+  const practice = sessions().practice
+  if (!practice?.sessionId || practice.ended) return false
+  void practiceAsks.send({
+    id: newId(),
+    question: text,
+    token,
+    sessionId: practice.sessionId,
+    item: practice.current.label,
+    lessonId: practice.lessonId,
+    questionId: practice.open?.id ?? null,
+    open: practice.open ? practiceQuestionText(practice.open) : null,
+  })
   return true
 }
 
+const practiceBusy = (practice: PracticeState) =>
+  practice.busy || (practice.sessionId !== null && isAnswering(practiceAsks.turnAt(practice.sessionId)))
+
 export const sendInPractice = (text: string) => {
   const practice = sessions().practice
-  if (!practice || practice.busy) return false
+  if (!practice || practiceBusy(practice)) return false
   if (practice.open && isAnswerAttempt(text, practice.open)) return answer(generation, { choice: null, text })
   return askInPractice(generation, text)
 }
@@ -292,16 +311,18 @@ const markEntry = (id: string, change: (entry: PracticeEntry) => PracticeEntry) 
 export const chooseNext = async (doneId: string, item: PracticeItem) => {
   const token = generation
   const practice = sessions().practice
-  if (!practice?.sessionId || practice.busy) return
+  if (!practice?.sessionId || practiceBusy(practice)) return
+  practiceAsks.clear(practice.sessionId)
   const previous = { current: practice.current, lessonId: practice.lessonId }
   markEntry(doneId, entry => (entry.kind === "done" ? { ...entry, chosen: item.profileId } : entry))
   sessions().updatePractice(() => ({ busy: true, current: item, lessonId: null, open: null }))
   try {
-    const payload = (await post(
-      PRACTICE_ENDPOINT,
-      { action: "item", sessionId: practice.sessionId, overviewId: practice.overviewId, profileId: item.profileId },
-      DRAFT_KEY,
-    )) as ItemPayload
+    const payload = (await exchange(PRACTICE_ENDPOINT, {
+      action: "item",
+      sessionId: practice.sessionId,
+      overviewId: practice.overviewId,
+      profileId: item.profileId,
+    })) as ItemPayload
     applyItem(token, payload)
   } catch {
     if (!live(token)) return
@@ -314,7 +335,8 @@ export const chooseNext = async (doneId: string, item: PracticeItem) => {
 const endOpenSession = () => {
   const practice = sessions().practice
   if (!practice?.sessionId || practice.ended) return
-  post(PRACTICE_ENDPOINT, { action: "end", sessionId: practice.sessionId }, DRAFT_KEY).catch(() => undefined)
+  practiceAsks.clear(practice.sessionId)
+  exchange(PRACTICE_ENDPOINT, { action: "end", sessionId: practice.sessionId }).catch(() => undefined)
 }
 
 export const leavePractice = () => {
@@ -384,25 +406,109 @@ export const leavePracticeToAsk = (redirectId: string) => {
   sessions().setPractice(null)
 }
 
-interface ChatPayload {
-  messages: ChatMessage[]
-  followUps?: unknown
-}
-
-export interface SendVariables {
-  text: string
+interface ChatAsk extends Asked {
   scope: string
   place: Place
+  visit: number
   page: PageRequest | null
   fromPractice: FromPractice | null
-  known: string[] | null
   openedAt: number
   answered: boolean
+  day: { dayStart: string; dayEnd: string }
 }
+
+const herePage = () => {
+  const pathname = window.location.pathname
+  const state = usePageContext.getState()
+  const place = placeOf(pathname, state.review, state.reviewToday?.day ?? null)
+  const scope = scopeOf(place)
+  return { place, scope, visit: state.visit, page: pageToSend(state.captured, scope, pathname, state, readListView()) }
+}
+
+const followUpsFor = () => ({
+  openedAt: useMentorPanel.getState().openedAt,
+  answered: usePageContext.getState().review?.answered != null,
+})
 
 const dayBounds = () => {
   const day = localDay(new Date())
   return { dayStart: day.dayStart, dayEnd: day.dayEnd }
+}
+
+const readChat = async (place: Place, day: ChatAsk["day"]) => {
+  const { messages } = (await exchange(CHAT_ENDPOINT, { action: "read", place, ...day })) as { messages: ChatMessage[] }
+  return messages.filter(message => !chatAsks.isWithdrawn(message.id))
+}
+
+const changeChat = (scope: string, change: (held?: ChatMessage[]) => ChatMessage[] | undefined) => {
+  const client = getQueryClient()
+  const queryKey = chatKey(scope)
+  void client.cancelQueries({ queryKey })
+  client.setQueryData<ChatMessage[]>(queryKey, change)
+  void client.invalidateQueries({ queryKey })
+}
+
+export const chatAsks = createAskTurns<ChatAsk, ChatMessage>({
+  keyOf: request => request.scope,
+  ask: ({ id, question, place, page, fromPractice, day }, listening) =>
+    exchange(CHAT_ENDPOINT, { action: "send", id, text: question, place, page, fromPractice, ...day }, listening),
+  stop: ({ id, place, day }, text, signal) =>
+    exchange(CHAT_STOP_ENDPOINT, { id, place, ...day, text: text.slice(0, MAX_STOPPED_LENGTH) }, { signal }),
+  draft: draftReply,
+  isMessage: isChatMessage,
+  put: ({ id, scope, openedAt, answered }, messages) => {
+    changeChat(scope, (held = []) => mergeMessages(held, messages))
+    const questions = messages.find(message => message.id === answerIdOf(id))?.followUps
+    if (questions) sessions().setFollowUps({ scope, openedAt, answered, questions })
+  },
+  drop: ({ id, scope }) => changeChat(scope, held => held?.filter(message => message.id !== id)),
+  read: ({ place, day }) => readChat(place, day),
+  reload: ({ scope }) => void getQueryClient().resetQueries({ queryKey: chatKey(scope) }),
+  renew: request => {
+    const here = request.place.kind === "episode" ? null : herePage()
+    return { ...request, ...followUpsFor(), page: here?.scope === request.scope ? here.page : request.page }
+  },
+  staysFailed: () => true,
+})
+
+usePageContext.subscribe((state, before) => {
+  if (state.visit === before.visit) return
+  for (const scope of ["channels", "notes"]) if (chatAsks.turnAt(scope)?.phase === "failed") chatAsks.clear(scope)
+})
+
+const chatAsk = (id: string, question: string, fromPractice: FromPractice | null): ChatAsk => {
+  return { id, question, ...herePage(), fromPractice, ...followUpsFor(), day: dayBounds() }
+}
+
+export const askMentor = (text: string, fromPractice: FromPractice | null = null) => {
+  const request = chatAsk(newId(), text, fromPractice)
+  if (isAnswering(chatAsks.turnAt(request.scope))) return false
+  const panel = useMentorPanel.getState()
+  sessions().clearFollowUps(request.scope)
+  panel.setGoalSaved(false)
+  panel.setView({ kind: "main" })
+  void chatAsks.send(request)
+  return true
+}
+
+const waitForAnswer = (scope: string, question: ChatMessage) => {
+  const request = chatAsk(question.id, question.text, null)
+  if (request.scope === scope) chatAsks.adopt(request, Date.parse(question.createdAt))
+}
+
+const showFollowUps = (scope: string, messages: ChatMessage[]) => {
+  const answer = messages.at(-1)
+  const question = messages.at(-2)
+  if (!answer?.followUps || !question || answer.id !== answerIdOf(question.id)) return
+  if (Date.now() - Date.parse(question.createdAt) >= REREAD_FOR_MS) return
+  sessions().setFollowUps({ scope, ...followUpsFor(), questions: answer.followUps })
+}
+
+export const useRetryPlace = (scope: string) => {
+  const failed = chatAsks.useTurn(scope)?.phase === "failed" ? chatAsks.requestAt(scope) : null
+  const left = usePageContext(state => leftSince(failed?.page ?? null, state))
+  const elsewhere = usePageContext(state => hasLeftList(failed, state.visit))
+  return { leftSince: left, elsewhere }
 }
 
 export const useScopedChat = (place: Place, scope: string, enabled: boolean) =>
@@ -410,108 +516,19 @@ export const useScopedChat = (place: Place, scope: string, enabled: boolean) =>
     queryOptions({
       queryKey: chatKey(scope),
       queryFn: enabled
-        ? async () =>
-            ((await post(CHAT_ENDPOINT, { action: "read", place, ...dayBounds() }, DRAFT_KEY)) as ChatPayload).messages
+        ? async ({ signal }) => {
+            const firstRead = !getQueryClient().getQueryData(chatKey(scope)) && !chatAsks.turnAt(scope)
+            const messages = await readChat(place, dayBounds())
+            const last = messages.at(-1)
+            if (signal.aborted) return messages
+            if (last?.role === "user") waitForAnswer(scope, last)
+            else if (firstRead) showFollowUps(scope, messages)
+            else chatAsks.settle(scope, messages)
+            return messages
+          }
         : skipToken,
       staleTime: 0,
       refetchOnWindowFocus: false,
       retry: 1,
     }),
   )
-
-const variablesOf = (mutation: Mutation<unknown, Error, unknown, unknown>) =>
-  mutation.state.variables as SendVariables | undefined
-
-const inScope = (scope: string) => (mutation: Mutation<unknown, Error, unknown, unknown>) =>
-  variablesOf(mutation)?.scope === scope
-
-export interface SendState {
-  status: "pending" | "error" | "success" | "idle"
-  text: string
-  known: string[] | null
-  notice: string | null
-}
-
-export const useLastSend = (scope: string): SendState | null =>
-  useMutationState({
-    filters: { mutationKey: SEND_KEY, predicate: inScope(scope) },
-    select: mutation => ({
-      status: mutation.state.status,
-      text: variablesOf(mutation)?.text ?? "",
-      known: variablesOf(mutation)?.known ?? null,
-      notice: noticeOf(mutation.state.error),
-      submittedAt: mutation.state.submittedAt,
-    }),
-  }).reduce<(SendState & { submittedAt: number }) | null>(
-    (last, state) => (last === null || state.submittedAt >= last.submittedAt ? state : last),
-    null,
-  )
-
-export const useAskMentor = () => {
-  const client = useQueryClient()
-  const send = useMutation({
-    mutationKey: SEND_KEY,
-    networkMode: "always",
-    mutationFn: async (variables: SendVariables) =>
-      (await post(
-        CHAT_ENDPOINT,
-        {
-          action: "send",
-          text: variables.text,
-          place: variables.place,
-          page: variables.page,
-          fromPractice: variables.fromPractice,
-          ...dayBounds(),
-        },
-        DRAFT_KEY,
-      )) as ChatPayload,
-    onMutate: async variables => {
-      await client.cancelQueries({ queryKey: chatKey(variables.scope) })
-    },
-    onSuccess: (payload, variables) => {
-      client.setQueryData<ChatMessage[]>(chatKey(variables.scope), old => {
-        const shown = new Set((old ?? []).map(message => message.id))
-        return [...(old ?? []), ...payload.messages.filter(message => !shown.has(message.id))]
-      })
-      sessions().setFollowUps({
-        scope: variables.scope,
-        openedAt: variables.openedAt,
-        answered: variables.answered,
-        questions: cleanFollowUps(payload.followUps),
-      })
-    },
-    onSettled: (_payload, _error, variables) => {
-      void client.invalidateQueries({ queryKey: chatKey(variables.scope) })
-    },
-  })
-  const { mutate } = send
-
-  return useCallback(
-    (text: string, fromPractice: FromPractice | null = null) => {
-      const pathname = window.location.pathname
-      const pageContext = usePageContext.getState()
-      const place = placeOf(pathname, pageContext.review, pageContext.reviewToday?.day ?? null)
-      const scope = scopeOf(place)
-      const busy = client
-        .getMutationCache()
-        .findAll({ mutationKey: SEND_KEY, status: "pending", predicate: inScope(scope) })
-      if (busy.length > 0) return false
-      const panel = useMentorPanel.getState()
-      sessions().clearFollowUps(scope)
-      panel.setGoalSaved(false)
-      panel.setView({ kind: "main" })
-      mutate({
-        text,
-        scope,
-        place,
-        page: pageToSend(pageContext.captured, scope, pathname, pageContext, readListView()),
-        fromPractice,
-        known: client.getQueryData<ChatMessage[]>(chatKey(scope))?.map(message => message.id) ?? null,
-        openedAt: panel.openedAt,
-        answered: pageContext.review?.answered != null,
-      })
-      return true
-    },
-    [client, mutate],
-  )
-}

@@ -1,14 +1,16 @@
-import { type Token, tokenize, tokensOf } from "../../shared/review.ts"
-
-const findNeedle = (tokens: Token[], needle: string[]) => {
-  outer: for (let at = 0; at + needle.length <= tokens.length; at++) {
-    for (let i = 0; i < needle.length; i++) if (tokens[at + i].word !== needle[i]) continue outer
-    return true
-  }
-  return false
-}
+import { containsWords, foldWord, tokensOf } from "../../shared/review.ts"
 
 export const containsForm = (text: string, forms: readonly string[]) => {
-  const tokens = tokenize(text)
-  return forms.map(tokensOf).some(needle => needle.length > 0 && findNeedle(tokens, needle))
+  const words = tokensOf(text)
+  return forms.map(tokensOf).some(needle => needle.length > 0 && containsWords(words, needle))
+}
+
+export const foldText = (text: string) => foldWord(text).replace(/\s+/g, " ").trim()
+
+const wholePhrase = (folded: string) =>
+  new RegExp(`(?<![a-z0-9]|[a-z0-9]')${folded.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9]|'[a-z0-9])`)
+
+export const mentionsForm = (text: string, forms: readonly string[]) => {
+  const haystack = foldText(text)
+  return forms.map(foldText).some(form => form.length > 1 && wholePhrase(form).test(haystack))
 }

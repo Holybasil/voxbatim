@@ -29,6 +29,14 @@ export const tokenize = (text: string): Token[] => {
 
 export const tokensOf = (text: string) => tokenize(text).map(token => token.word)
 
+export const containsWords = (words: readonly string[], needle: readonly string[]) => {
+  outer: for (let at = 0; at + needle.length <= words.length; at++) {
+    for (let i = 0; i < needle.length; i++) if (words[at + i] !== needle[i]) continue outer
+    return true
+  }
+  return false
+}
+
 export type ClozePart = { text: string; blank: false } | { text: string; blank: true; index: number }
 
 export const formWords = (forms: readonly string[]) => new Set(forms.flatMap(tokensOf))

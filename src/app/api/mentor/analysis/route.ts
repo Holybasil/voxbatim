@@ -1,15 +1,8 @@
 import { db } from "@/lib/db"
 import { explainContext } from "@/lib/explain-context"
-import {
-  type Consulted,
-  type LearnerContext,
-  buildLearnerContext,
-  consultedFrom,
-  resolveSavedBefore,
-} from "@/lib/learner-context"
+import { type LearnerContext, basedOnLabels, buildLearnerContext } from "@/lib/learner-context"
 import { loadLibrary } from "@/lib/library-files"
 import {
-  type LearnerInputs,
   chargeModelCall,
   claimAnalysis,
   failAnalysis,
@@ -38,6 +31,7 @@ export const runtime = "nodejs"
 export const maxDuration = 60
 
 export const POST = async (request: Request) => {
+  const startedAt = Date.now()
   const auth = await requireUser(request)
   if (auth instanceof Response) return auth
   const notSetUp = refuseNotSetUp("mentor")
@@ -66,30 +60,11 @@ export const POST = async (request: Request) => {
   const ref = { userId: auth.userId, slug: input.slug, sentenceText: input.sentenceText }
   const sql = db()
 
-  const contextFor = async (consulted: Consulted | null, known: LearnerInputs | null) => {
-    if (!consulted) return null
-    try {
-      const inputs = known ?? (await readLearnerInputs(sql, auth.userId))
-      return { savedBefore: resolveSavedBefore(consulted, inputs), basedOn: consulted.basedOn }
-    } catch (error) {
-      console.error("mentor analysis learner context:", error)
-      return null
-    }
-  }
-
-  const answerFor = async (
-    analysis: Analysis,
-    consulted: Consulted | null,
-    known: LearnerInputs | null = null,
-  ): Promise<AnalysisAnswer> => {
-    const [messages, context] = await Promise.all([readMessages(sql, ref), contextFor(consulted, known)])
-    return {
-      status: "done",
-      analysis: { ...analysis, expressions: placeExpressions(analysis.expressions, input.sentenceText) },
-      messages,
-      context,
-    }
-  }
+  const answerFor = async (analysis: Analysis): Promise<AnalysisAnswer> => ({
+    status: "done",
+    analysis: { ...analysis, expressions: placeExpressions(analysis.expressions, input.sentenceText) },
+    messages: await readMessages(sql, ref),
+  })
 
   const day = utcDay(Date.now())
   let unreadable: unknown = undefined
@@ -98,7 +73,7 @@ export const POST = async (request: Request) => {
   let charged = false
   try {
     const stored = await readAnalysis(sql, ref)
-    if (stored?.status === "done" && stored.body) return Response.json(await answerFor(stored.body, stored.consulted))
+    if (stored?.status === "done" && stored.body) return Response.json(await answerFor(stored.body))
     if (stored?.status === "done") unreadable = stored.rawBody
     if (!(await claimAnalysis(sql, ref, unreadable))) {
       return Response.json({ status: "pending" } satisfies AnalysisAnswer)
@@ -112,18 +87,16 @@ export const POST = async (request: Request) => {
     return unavailable("mentor analysis storage", error)
   }
 
-  let inputs: LearnerInputs | null = null
   let learner: LearnerContext | null = null
   try {
-    const [read, passedOver] = await Promise.all([
+    const [inputs, passedOver] = await Promise.all([
       readLearnerInputs(sql, auth.userId),
       readPassedOver(sql, auth.userId).catch((error: unknown) => {
         console.error("mentor analysis passed over:", error)
         return []
       }),
     ])
-    inputs = read
-    learner = buildLearnerContext({ slug: input.slug, sentence: input.sentenceText, ...inputs, passedOver })
+    learner = buildLearnerContext({ sentence: input.sentenceText, ...inputs, passedOver })
   } catch (error) {
     console.error("mentor analysis learner context:", error)
   }
@@ -138,7 +111,7 @@ export const POST = async (request: Request) => {
           streamed = true
           send({ type: "delta", text })
         },
-        { sql, userId: auth.userId },
+        { sql, userId: auth.userId, startedAt },
       )
     } catch (error) {
       console.error("mentor analysis model:", error)
@@ -148,11 +121,10 @@ export const POST = async (request: Request) => {
       return
     }
 
-    const { analysis, picks } = splitModelAnalysis(result.value)
-    const consulted = learner ? consultedFrom(learner, picks) : null
+    const { analysis, basedOn } = splitModelAnalysis(result.value)
     try {
-      await finishAnalysis(sql, ref, analysis, result.model, consulted)
-      send({ type: "done", payload: await answerFor(analysis, consulted, inputs) })
+      await finishAnalysis(sql, ref, analysis, result.model, learner ? basedOnLabels(basedOn, learner.labels) : [])
+      send({ type: "done", payload: await answerFor(analysis) })
     } catch (error) {
       send({ type: "error", ...(await storageFailure("mentor analysis storage", error)) })
     }

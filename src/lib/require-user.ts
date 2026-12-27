@@ -10,11 +10,12 @@
 import { cookies } from "next/headers"
 import "server-only"
 
+import { isPausedError } from "../../shared/db-paused.ts"
 import { GOOGLE } from "./account-id"
 import { resolveAccount } from "./accounts-db"
 import { type AuthConfig, type Identity, type Session, isAllowedEmail, readAuthConfig } from "./auth-config"
 import { db } from "./db"
-import { PAUSED, isPausedError, pausedUntil } from "./db-paused"
+import { PAUSED, pausedUntil } from "./db-paused"
 import { devPausedUntil } from "./dev-db-paused"
 import { LAN_SIGNED_OUT_COOKIE_NAME, isLanSignInRequest, isLanWriteAllowed } from "./lan-sign-in"
 import { SESSION_COOKIE_NAME, sessionCookieOptions, sessionExpiryFrom, signSession, verifySession } from "./session"

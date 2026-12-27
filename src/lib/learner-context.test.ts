@@ -2,14 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import {
   type ContextUnit,
+  MAX_CANDIDATES,
   basedOnLabels,
   buildLearnerContext,
-  consultedFrom,
   learnerDayKey,
-  parseConsulted,
   passedOverFrom,
   relatedRecords,
-  resolveSavedBefore,
 } from "./learner-context"
 import type { Tier } from "./review-history"
 import { cardKey } from "./review-plan"
@@ -17,7 +15,6 @@ import { cardKey } from "./review-plan"
 const unit = (over: Partial<ContextUnit> & Pick<ContextUnit, "id" | "lemmaKey">): ContextUnit => ({
   slug: "other",
   sentenceText: `Saved line for ${over.id}.`,
-  selectedText: null,
   lemmaDisplay: over.lemmaKey,
   senseNo: 0,
   senseZh: null,
@@ -59,20 +56,10 @@ describe("buildLearnerContext", () => {
     expect(context.block).not.toContain("to be fair")
   })
 
-  it("offers other senses of the same word and linked expressions, never the line's own save", () => {
-    const context = buildLearnerContext(base)
-    expect(context.candidates).toEqual([
-      { id: "unit:u1", unitId: "u1", relation: "same_word" },
-      { id: "unit:u2", unitId: "u2", relation: "same_word" },
-      { id: "unit:u4", unitId: "u4", relation: "confusable" },
-    ])
-  })
-
   it("lists every expression passed over, whether or not it appears in the sentence", () => {
     const context = buildLearnerContext({
       ...base,
       sentence: "Nothing saved here.",
-      links: [],
       passedOver: [
         { lemmaKey: "be like", times: 8 },
         { lemmaKey: "prep for", times: 3 },
@@ -81,16 +68,15 @@ describe("buildLearnerContext", () => {
     expect(context.block).toBe(
       "<passed_over>\n“be like” — given on 8 sentences, not saved\n“prep for” — given on 3 sentences, not saved\n</passed_over>",
     )
-    expect(context.candidates).toEqual([])
   })
 
   it("puts the passed-over list after what was saved", () => {
     const block = buildLearnerContext({ ...base, passedOver: [{ lemmaKey: "be like", times: 3 }] }).block!
-    expect(block.indexOf("</saved_before_candidates>")).toBeLessThan(block.indexOf("<passed_over>"))
+    expect(block.indexOf("</saved_here>")).toBeLessThan(block.indexOf("<passed_over>"))
   })
 
   it("returns no block when there is nothing to say", () => {
-    expect(buildLearnerContext({ ...base, sentence: "Nothing saved here.", links: [] }).block).toBeNull()
+    expect(buildLearnerContext({ ...base, sentence: "Nothing saved here." }).block).toBeNull()
   })
 
   it("names the trouble recorded for a sense in the profile", () => {
@@ -113,108 +99,15 @@ describe("buildLearnerContext", () => {
   })
 })
 
-describe("consultedFrom", () => {
-  const context = buildLearnerContext(base)
-
-  it("keeps only candidates, once each, and maps based_on ids to labels", () => {
-    expect(
-      consultedFrom(context, {
-        saved_before: [
-          { id: "unit:u4", relation: "confusable" },
-          { id: "unit:zz", relation: "near" },
-          { id: "unit:u4", relation: "near" },
-          { id: "unit:u2", relation: "nonsense" },
-        ],
-        based_on: ["sense:pick up#1", "made-up"],
-      }),
-    ).toEqual({
-      savedBefore: [
-        { unitId: "u4", relation: "confusable" },
-        { unitId: "u2", relation: "same_word" },
-      ],
-      basedOn: ["pick up (learned)"],
-    })
-  })
-
-  it("maps a based_on id the model wrote without its prefix", () => {
-    const labels = new Map([["unit:7f3c2a10-0000-4000-8000-000000000001", "get across (saved Dec 3)"]])
-    expect(
-      consultedFrom(
-        { block: "", candidates: [], labels },
-        { saved_before: [], based_on: ["7f3c2a10-0000-4000-8000-000000000001"] },
-      ),
-    ).toEqual({ savedBefore: [], basedOn: ["get across (saved Dec 3)"] })
-  })
-
-  it("returns null when the model consulted nothing", () => {
-    expect(consultedFrom(context, { saved_before: [], based_on: [] })).toBeNull()
-  })
-})
-
-describe("parseConsulted", () => {
-  it("reads what consultedFrom stores and drops malformed entries", () => {
-    expect(
-      parseConsulted({ savedBefore: [{ unitId: "u1", relation: "near" }, { unitId: 3 }], basedOn: ["a", 1] }),
-    ).toEqual({ savedBefore: [{ unitId: "u1", relation: "near" }], basedOn: ["a"] })
-    expect(parseConsulted(null)).toBeNull()
-    expect(parseConsulted({ savedBefore: [], basedOn: [] })).toBeNull()
-  })
-})
-
-describe("resolveSavedBefore", () => {
-  it("carries the text selected when saving, so the line marks it whatever the lemma's case", () => {
-    const saved = unit({
-      id: "u6",
-      lemmaKey: "along those lines",
-      sentenceText: "Along those lines, we shipped it.",
-      selectedText: "Along those lines",
-      senseZh: "类似地",
-    })
-    expect(
-      resolveSavedBefore(
-        { savedBefore: [{ unitId: "u6", relation: "near" }], basedOn: [] },
-        { units: [saved], tiers: new Map<string, Tier>([[cardKey("along those lines", 0), "shaky"]]) },
-      ),
-    ).toEqual([
-      {
-        unitId: "u6",
-        expression: "along those lines",
-        relation: "near",
-        senseZh: "类似地",
-        sentenceText: "Along those lines, we shipped it.",
-        selectedText: "Along those lines",
-        tier: "shaky",
-      },
-    ])
-  })
-
-  it("drops a unit no longer saved and gives a card-less unit no tier", () => {
-    expect(
-      resolveSavedBefore(
-        {
-          savedBefore: [
-            { unitId: "gone", relation: "same_word" },
-            { unitId: "u4", relation: "confusable" },
-          ],
-          basedOn: [],
-        },
-        { units: [honestly], tiers: new Map() },
-      ),
-    ).toEqual([
-      {
-        unitId: "u4",
-        expression: "honestly",
-        relation: "confusable",
-        senseZh: null,
-        sentenceText: "Saved line for u4.",
-        selectedText: null,
-        tier: null,
-      },
-    ])
-  })
-})
-
 describe("relatedRecords", () => {
+  it("holds other senses of the same word and linked expressions, never the line's own save", () => {
+    expect(relatedRecords(base, new Map()).records.map(({ id, text }) => [id, text.split(" — ")[1]])).toEqual([
+      ["unit:u1", "same_word"],
+      ["unit:u2", "same_word"],
+      ["unit:u4", "confusable"],
+    ])
+  })
+
   it("names the episode and the day in UTC+8", () => {
     const { records, labels } = relatedRecords(
       { ...base, units: [unit({ ...honestly, createdAt: "2026-11-11T17:00:00.000Z" }), here] },
@@ -227,6 +120,36 @@ describe("relatedRecords", () => {
       },
     ])
     expect(labels.get("unit:u4")).toBe("honestly (saved Nov 12)")
+  })
+})
+
+describe("a follow-up question", () => {
+  const goAfter = unit({ id: "u6", lemmaKey: "go after", lemmaDisplay: "go after sth", searchPatterns: ["go after"] })
+  const beAfter = unit({ id: "u7", lemmaKey: "be after", lemmaDisplay: "be after sth" })
+  const asked = {
+    ...base,
+    units: [...base.units, goAfter, beAfter],
+    links: [...base.links, { lemmaA: "be after", lemmaB: "go after", relation: "near" as const }],
+    question: "这里和go after有什么区别",
+  }
+  const idsOf = (input: Parameters<typeof relatedRecords>[0]) =>
+    relatedRecords(input, new Map()).records.map(record => record.id)
+
+  it("puts what it names first, then what that is linked to, ahead of what the sentence brings", () => {
+    const sentenceOnly = idsOf({ ...asked, question: undefined })
+    expect(sentenceOnly).not.toContain("unit:u6")
+    expect(idsOf(asked)).toEqual(["unit:u6", "unit:u7", ...sentenceOnly])
+  })
+
+  it("keeps what it names when the sentence alone fills the list", () => {
+    const crowd = Array.from({ length: MAX_CANDIDATES + 5 }, (_, i) => unit({ ...honestly, id: `h${i}` }))
+    const ids = idsOf({ ...asked, units: [...crowd, ...asked.units] })
+    expect(ids).toHaveLength(MAX_CANDIDATES)
+    expect(ids.slice(0, 3)).toEqual(["unit:u6", "unit:u7", "unit:h0"])
+  })
+
+  it("adds nothing when it names nothing saved", () => {
+    expect(idsOf({ ...asked, question: "和 venue 有什么区别" })).toEqual(idsOf({ ...asked, question: undefined }))
   })
 })
 

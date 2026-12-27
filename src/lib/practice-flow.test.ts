@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
 
 import type { PractiseRow } from "./mentor-overview"
+import { parsePartialJson } from "./partial-json"
 import {
   type LessonBody,
+  draftPracticeReply,
   gradePractice,
   isAnswerAttempt,
   nextItems,
@@ -349,6 +351,17 @@ describe("nextItems", () => {
   })
 })
 
+describe("draftPracticeReply", () => {
+  const drafted = (text: string) => draftPracticeReply(parsePartialJson(text))
+
+  it("shows words only once the reply is known to be about the practice", () => {
+    expect(drafted('{"out_of_sc')).toBe("")
+    expect(drafted('{"out_of_scope":fal')).toBe("")
+    expect(drafted('{"out_of_scope":false,"reply_zh":"可以')).toBe("可以")
+    expect(drafted('{"out_of_scope":true,"reply_zh":"天气')).toBe("")
+  })
+})
+
 describe("parsePracticeRequest", () => {
   it("accepts each action with its fields", () => {
     expect(parsePracticeRequest({ action: "start", overviewId: "o", profileId: "p" })).toEqual({
@@ -359,13 +372,22 @@ describe("parsePracticeRequest", () => {
     expect(
       parsePracticeRequest({
         action: "ask",
+        id: "0b6f3c0e-1c1a-4a52-9d0e-6a5f0c2b7d11",
         sessionId: "s",
         item: "to be fair",
         lessonId: null,
         questionId: null,
         text: " what? ",
       }),
-    ).toEqual({ action: "ask", sessionId: "s", item: "to be fair", lessonId: null, questionId: null, text: "what?" })
+    ).toEqual({
+      action: "ask",
+      id: "0b6f3c0e-1c1a-4a52-9d0e-6a5f0c2b7d11",
+      sessionId: "s",
+      item: "to be fair",
+      lessonId: null,
+      questionId: null,
+      text: "what?",
+    })
     expect(
       parsePracticeRequest({ action: "answer", sessionId: "s", lessonId: "l", questionId: "q", answer: { choice: 1 } }),
     ).toEqual({ action: "answer", sessionId: "s", lessonId: "l", questionId: "q", answer: { choice: 1, text: null } })
@@ -385,8 +407,10 @@ describe("parsePracticeRequest", () => {
       }),
     ).toBeNull()
     expect(parsePracticeRequest({ action: "grade", sessionId: "s" })).toBeNull()
-    expect(
-      parsePracticeRequest({ action: "ask", sessionId: "s", item: "x", lessonId: 3, questionId: null, text: "hi" }),
-    ).toBeNull()
+    const id = "0b2f7c1e-5f0a-4c55-9a38-2f6f0f1f7a11"
+    const ask = { action: "ask", sessionId: "s", item: "x", lessonId: null, questionId: null, text: "hi" }
+    expect(parsePracticeRequest({ ...ask, id })).not.toBeNull()
+    expect(parsePracticeRequest({ ...ask, id, lessonId: 3 })).toBeNull()
+    expect(parsePracticeRequest(ask)).toBeNull()
   })
 })

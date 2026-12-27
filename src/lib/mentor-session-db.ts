@@ -2,10 +2,13 @@ import { randomUUID } from "crypto"
 
 import { answeredType } from "../../shared/practice-options.ts"
 import { WEAKNESS_NAMES, isWeakness } from "../../shared/weakness.ts"
+import { type AnswerTable, SHOWN } from "./answer-rows"
 import { READ_ONLY, type Sql } from "./db"
 import { learnerDayKey } from "./learner-context"
+import { mentionsForm } from "./library-search"
+import { patternsOf } from "./mentor-db"
 import { parseOverviewBody } from "./mentor-overview"
-import { type HiddenAnswer, answerNames, periodRow, revealsAnswer } from "./mentor-page-context"
+import { type HiddenAnswer, answerNames, cleanFollowUps, periodRow, revealsAnswer } from "./mentor-page-context"
 import type { ChatMessage, ChatRecord } from "./mentor-panel-prompts"
 import { type DigestAttempt, digestLabel, practiceDigest } from "./practice-digest"
 import {
@@ -27,7 +30,7 @@ export const SHADOWING_RECORD_ID = "shadowing:recent"
 const SHADOW_CARD_WEEKS = 4
 
 const toChatMessage = (row: Record<string, unknown>): ChatMessage => {
-  const body = (row.body ?? {}) as { text?: unknown; basedOn?: unknown; page?: unknown }
+  const body = (row.body ?? {}) as Record<string, unknown>
   return {
     id: String(row.id),
     role: row.role === "user" ? "user" : "mentor",
@@ -35,8 +38,21 @@ const toChatMessage = (row: Record<string, unknown>): ChatMessage => {
     basedOn: Array.isArray(body.basedOn) ? body.basedOn.filter(item => typeof item === "string") : [],
     page: typeof body.page === "string" ? body.page : null,
     createdAt: new Date(String(row.created_at)).toISOString(),
+    ...(body.stopped === true ? { stopped: true } : {}),
+    ...(body.outOfScope === true ? { outOfScope: true } : {}),
+    ...(Array.isArray(body.followUps) ? { followUps: cleanFollowUps(body.followUps) } : {}),
   }
 }
+
+export const chatTable = (sessionId: string): AnswerTable<ChatMessage> => ({
+  name: "mentor_chat_messages",
+  text: "body->>'text'",
+  stoppedAs: text => `body = jsonb_build_object('stopped', true, 'text', ${text})`,
+  columns: "id, role, body, created_at",
+  owner: { session_id: sessionId },
+  answerRole: "mentor",
+  toMessage: toChatMessage,
+})
 
 export const ensureScopeSession = (sql: Sql, userId: string, sessionId: string) =>
   sql.query(`insert into mentor_sessions (id, user_id, kind) values ($1, $2, 'main') on conflict (id) do nothing`, [
@@ -161,30 +177,25 @@ export const readSessionTurns = async (sql: Sql, userId: string, sessionId: stri
   })
 }
 
-export const insertChat = async (
-  sql: Sql,
-  message: { userId: string; sessionId: string; role: "user" | "mentor"; body: Record<string, unknown> },
-) => {
-  const rows = await sql.query(
-    `insert into mentor_chat_messages (id, user_id, session_id, role, body)
-     values ($1, $2, $3, $4, $5) returning id, role, body, created_at`,
-    [randomUUID(), message.userId, message.sessionId, message.role, JSON.stringify(message.body)],
-  )
-  return toChatMessage(rows[0])
-}
-
-export const deleteChat = (sql: Sql, userId: string, id: string) =>
-  sql.query(`delete from mentor_chat_messages where user_id = $1 and id = $2`, [userId, id])
-
 export const readChat = async (sql: Sql, userId: string, sessionId: string, since: Date, limit = CHAT_PAGE) => {
   const rows = await sql.query(
     `select id, role, body, created_at from (
        select id, role, body, created_at from mentor_chat_messages
-       where user_id = $1 and session_id = $2 and created_at >= $3 order by created_at desc limit $4
+       where user_id = $1 and session_id = $2 and created_at >= $3
+         and ${SHOWN} order by created_at desc limit $4
      ) recent order by created_at asc`,
     [userId, sessionId, since.toISOString(), limit],
   )
   return rows.map(toChatMessage)
+}
+
+export const notePage = async (sql: Sql, userId: string, id: string, page: string) => {
+  const rows = await sql.query(
+    `update mentor_chat_messages set body = body || jsonb_build_object('page', $3::text)
+     where id = $1 and user_id = $2 and role = 'user' returning id, role, body, created_at`,
+    [id, userId, page],
+  )
+  return rows[0] ? toChatMessage(rows[0]) : null
 }
 
 const profileText = (row: Record<string, unknown>) => {
@@ -211,11 +222,6 @@ export interface ChatContext {
 
 const textOf = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value))
 
-const mentions = (message: string, display: string) => {
-  const needle = display.trim().toLowerCase()
-  return needle.length > 1 && message.toLowerCase().includes(needle)
-}
-
 export const readChatContext = async (
   sql: Sql,
   userId: string,
@@ -240,7 +246,8 @@ export const readChatContext = async (
         [userId],
       ),
       sql.query(
-        `select id, coalesce(lemma_display, selected_text) as display, lemma_key, slug, sentence_text, created_at
+        `select id, coalesce(lemma_display, selected_text) as display, lemma_key, slug, sentence_text,
+           search_patterns, created_at
          from units
          where user_id = $1 and deleted_at is null and kind = 'selection'
          order by created_at desc`,
@@ -307,7 +314,11 @@ export const readChatContext = async (
 
   const profileLemmas = new Set(profileRows.flatMap(row => (row.kind === "expression" ? [String(row.lemma_key)] : [])))
   const saved = unitRows
-    .filter(row => mentions(message, String(row.display)) || profileLemmas.has(String(row.lemma_key)))
+    .filter(
+      row =>
+        mentionsForm(message, [String(row.display), ...patternsOf(row.search_patterns)]) ||
+        profileLemmas.has(String(row.lemma_key)),
+    )
     .slice(0, SAVED_IN_CHAT)
     .map(row => {
       const id = `unit:${String(row.id)}`

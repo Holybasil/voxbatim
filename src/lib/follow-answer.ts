@@ -10,20 +10,31 @@ export interface FollowGeometry {
   line: number
 }
 
-export const followTop = ({
-  scrollTop,
-  maxTop,
-  questionTop,
-  answerTop,
-  padTop,
-  visible,
-  line,
-}: FollowGeometry): number | null => {
-  let target = maxTop
-  if (questionTop !== null) {
-    const questionAtTop = questionTop - padTop
-    const answerShown = answerTop === null ? questionAtTop : answerTop + ANSWER_LINES_SHOWN * line - visible
-    target = Math.min(target, Math.max(questionAtTop, answerShown))
-  }
-  return target - scrollTop >= 1 ? target : null
+const targetTop = ({ maxTop, questionTop, answerTop, padTop, visible, line }: FollowGeometry) => {
+  if (questionTop === null) return maxTop
+  const questionAtTop = questionTop - padTop
+  const answerShown = answerTop === null ? questionAtTop : answerTop + ANSWER_LINES_SHOWN * line - visible
+  return Math.min(maxTop, Math.max(questionAtTop, answerShown))
 }
+
+export const followTop = (geometry: FollowGeometry): number | null => {
+  const target = targetTop(geometry)
+  return target - geometry.scrollTop >= 1 ? target : null
+}
+
+export const restTop = (geometry: FollowGeometry): number | null => {
+  const target = targetTop(geometry)
+  return Math.abs(target - geometry.scrollTop) >= 1 ? target : null
+}
+
+export const scrollsToRow = ({
+  cardAnswered,
+  placed,
+  below,
+  rowHeight,
+}: {
+  cardAnswered: boolean
+  placed: boolean
+  below: number
+  rowHeight: number
+}) => cardAnswered || (!placed && below - rowHeight <= 1)

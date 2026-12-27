@@ -2,24 +2,23 @@
 
 import { ArrowLeftRight, EqualApproximately, type LucideIcon, Shell, Waypoints } from "lucide-react"
 
-import { useLayoutEffect, useMemo, useRef } from "react"
+import { useMemo } from "react"
 
-import FoldCard, { CountBadge } from "@/components/FoldCard"
+import FoldCard, { CountBadge, FoldTitle } from "@/components/FoldCard"
+import FoldLanes from "@/components/FoldLanes"
 import type { Relation } from "@/lib/expression-links"
 import {
   type PlacedLanes,
   type Related,
   type RelatedLemma,
-  intoLanes,
   presentRelations,
   relatedCount,
-  relatedLanes,
   relatedShape,
 } from "@/lib/related-expressions"
 
 import { LEARNER_LANGUAGE } from "../../../shared/language.ts"
 
-const KINDS: Record<Relation, { name: string; hint: string; icon: LucideIcon; disc: string }> = {
+export const KINDS: Record<Relation, { name: string; hint: string; icon: LucideIcon; disc: string }> = {
   near: {
     name: "Similar meaning",
     hint: "Often interchangeable.",
@@ -62,17 +61,7 @@ const Block = ({ relation, items, open, reduceMotion, onFold, onPick }: BlockPro
       data-relation={relation}
       icon={kind.icon}
       disc={kind.disc}
-      title={
-        <>
-          {kind.name}
-          {!open && (
-            <span className="text-meta font-normal text-fg-muted">
-              {" · "}
-              <span className="font-num">{items.length}</span>
-            </span>
-          )}
-        </>
-      }
+      title={<FoldTitle name={kind.name} open={open} count={items.length}></FoldTitle>}
       hint={kind.hint}
       open={open}
       reduceMotion={reduceMotion}
@@ -121,20 +110,7 @@ const RelatedExpressions = ({
   onPlace: (placed: PlacedLanes) => void
   onPick: (item: RelatedLemma, relation: Relation) => void
 }) => {
-  const row = useRef<HTMLDivElement>(null)
   const present = useMemo(() => presentRelations(related), [related])
-  const shape = relatedShape(related, present)
-  const stored = placed?.shape === shape
-
-  useLayoutEffect(() => {
-    const box = row.current
-    if (!wide || !box || stored) return
-    const cards = [...box.querySelectorAll<HTMLElement>("[data-relation]")]
-    const heights = present.map(relation => cards.find(card => card.dataset.relation === relation)!.offsetHeight)
-    onPlace({ shape, lanes: intoLanes(present, heights, parseFloat(getComputedStyle(box).columnGap) || 0) })
-  }, [wide, present, shape, stored, onPlace])
-
-  const lanes = relatedLanes(related, present, shape, wide, placed)
 
   return (
     <section className="flex flex-col gap-4">
@@ -142,23 +118,26 @@ const RelatedExpressions = ({
         Related expressions
         <CountBadge count={relatedCount(related)}></CountBadge>
       </h2>
-      <div ref={row} className="flex items-start gap-3">
-        {lanes.map((lane, index) => (
-          <div key={index} className="flex min-w-0 flex-1 flex-col gap-3">
-            {lane.map(relation => (
-              <Block
-                key={relation}
-                relation={relation}
-                items={related[relation]}
-                open={!folded.has(relation)}
-                reduceMotion={reduceMotion}
-                onFold={onFold}
-                onPick={onPick}
-              ></Block>
-            ))}
-          </div>
-        ))}
-      </div>
+      <FoldLanes
+        present={present}
+        sizes={present.map(relation => related[relation].length)}
+        shape={relatedShape(related, present)}
+        wide={wide}
+        placed={placed}
+        onPlace={onPlace}
+      >
+        {relation => (
+          <Block
+            key={relation}
+            relation={relation}
+            items={related[relation]}
+            open={!folded.has(relation)}
+            reduceMotion={reduceMotion}
+            onFold={onFold}
+            onPick={onPick}
+          ></Block>
+        )}
+      </FoldLanes>
     </section>
   )
 }

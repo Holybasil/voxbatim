@@ -420,8 +420,7 @@ const PodcastRollingCaptions = props => {
       first = Math.min(first, index)
       last = Math.max(last, index)
     }
-    const texts = transcriptSegments.map(segment => segment.text)
-    const spot = first <= last ? viewSpot(slug, texts, first, last) : null
+    const spot = first <= last ? viewSpot(slug, transcriptSegments, first, last) : null
     if (spot) usePageContext.getState().setView(spot)
     else usePageContext.getState().clearView(slug)
   }

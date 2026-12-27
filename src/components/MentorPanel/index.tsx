@@ -2,6 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog"
 import { X } from "lucide-react"
+import { usePathname } from "next/navigation"
 
 import { type KeyboardEvent, useEffect, useRef } from "react"
 
@@ -12,6 +13,7 @@ import { useMe } from "@/hooks/use-me"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { afterLoadWhenIdle } from "@/lib/idle"
 import { useMentorPanel } from "@/stores/mentor-panel"
+import { usePageContext } from "@/stores/page-context"
 
 import Launcher, { focusLauncher } from "./Launcher"
 import { usePanelAboveKeyboard } from "./use-keyboard-beside-page"
@@ -120,6 +122,8 @@ const MentorPanel = () => {
   const md = useMediaQuery(MD_QUERY, true)
   const me = useMe()
   const allowed = me.status === "signed-in"
+  const pathname = usePathname()
+  useEffect(() => usePageContext.getState().turnPage(), [pathname])
   useEffect(() => {
     if (allowed) return afterLoadWhenIdle(warmPanel)
   }, [allowed])

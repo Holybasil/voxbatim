@@ -56,7 +56,12 @@ const HIDDEN: HiddenAnswer = { lemmaKey: "lean in", sentence: "You have to ____ 
 describe("todaysReview", () => {
   it("hands over a finished day as Records shows it, with the day's summary, under one id", () => {
     const { record, label } = todaysReview({ today: today(), detail: DETAIL, summary: SUMMARY, hidden: [] })
-    const records = recordsPage({ target: { kind: "day", day: DAY }, day: recordsDay }, slug => slug, [])
+    const records = recordsPage(
+      { target: { kind: "day", day: DAY }, day: recordsDay },
+      slug => slug,
+      [],
+      () => null,
+    )
     expect(record.id).toBe("review:today")
     expect(data(record.text)).toEqual({
       day: DAY,

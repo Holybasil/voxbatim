@@ -1,7 +1,8 @@
 import { db } from "@/lib/db"
-import { isPausedError } from "@/lib/db-paused"
 import { parseEndpoint, sendConfirmation } from "@/lib/push-db"
 import { PRIVATE, failure, requireUser, unavailable } from "@/lib/require-user"
+
+import { isPausedError } from "../../../../../shared/db-paused.ts"
 
 export const runtime = "nodejs"
 export const maxDuration = 60

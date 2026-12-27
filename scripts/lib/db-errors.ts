@@ -9,6 +9,7 @@
  * Postgres's own errors are the exception and are passed through: they arrive with a five-character
  * SQLSTATE, describe the SQL rather than the transport, and are the only messages that help.
  */
+import { isPausedError } from "../../shared/db-paused.ts"
 
 /**
  * A connection string anywhere in a message, gone before anything reads it.
@@ -40,6 +41,8 @@ export const classify = raw => {
  * safe and is the useful one. Everything else came from the transport and may name the host.
  */
 export const describe = error => {
+  if (isPausedError(error))
+    return "Neon's free quota is used up, so the database is stopped until it resets on the 1st (00:00 UTC)"
   const code = error?.code
   if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return `Postgres ${code}: ${error.message}`
   return classify(`${error?.message ?? ""} ${error?.sourceError?.message ?? ""}`)

@@ -14,7 +14,7 @@ export interface CardSources {
 
 type SavedCard = Pick<Unit, "selectedText" | "contentSource">
 
-export type CardState = "unsaved" | "saved" | "updatable" | "revision" | "superseded"
+export type CardState = "unsaved" | "saved" | "updatable" | "revision" | "synced" | "superseded"
 
 const sameSpan = (expression: PlacedExpression, selectedText: string | null) =>
   selectedText !== null && normalizeSelectedText(expression.span) === selectedText
@@ -22,7 +22,7 @@ const sameSpan = (expression: PlacedExpression, selectedText: string | null) =>
 const inReply = (reply: ReplySource | undefined, selectedText: string | null) =>
   reply?.expressions.find(expression => sameSpan(expression, selectedText)) ?? null
 
-const newestWith = (sources: CardSources, selectedText: string | null) =>
+export const newestWith = (sources: CardSources, selectedText: string | null) =>
   sources.repliesNewestFirst.find(reply => inReply(reply, selectedText))?.id ?? null
 
 const inAnalysis = (sources: CardSources, selectedText: string | null) =>
@@ -75,9 +75,21 @@ export const cardState = (
   if (source === null || !unit.enrich) return "saved"
   const used = effectiveSource(unit, sources)
   if (used === null) return "saved"
-  if (used !== source) return newestWith(sources, unit.selectedText) === source ? "updatable" : "superseded"
+  const newest = newestWith(sources, unit.selectedText) === source
+  const analyzed = inAnalysis(sources, unit.selectedText)
+  if (used !== source || (analyzed && !newest)) return newest ? "updatable" : "superseded"
   const expression = expressionAt(sources, source, unit.selectedText)
-  return expression && revisionLemma(unit.enrich, expression).lemmaKey !== unit.enrich.lemmaKey ? "updatable" : "saved"
+  if (expression && revisionLemma(unit.enrich, expression).lemmaKey !== unit.enrich.lemmaKey) return "updatable"
+  return analyzed ? "synced" : "saved"
+}
+
+export const jumpSource = (
+  unit: Parameters<typeof cardState>[0],
+  sources: CardSources,
+  selectedText: string,
+): string | null => {
+  const newest = newestWith(sources, selectedText)
+  return newest !== null && cardState(unit, newest, sources, selectedText) === "synced" ? "" : newest
 }
 
 export const diffBase = (

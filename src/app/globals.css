@@ -110,13 +110,34 @@
   --shadow-ring-on: 0 0 0 3px color-mix(in oklab, var(--color-fg) 70%, transparent);
 
   --animate-diff-in: diff-in 200ms ease-out;
+  --animate-travel-in: travel-in 300ms var(--ease-drawer);
+  --animate-late-in: late-in 120ms ease-out 180ms backwards;
+  --animate-nudge: nudge 300ms ease-out;
   --animate-ring-breathe: ring-breathe 2000ms ease-in-out 120ms;
   --animate-thinking-dot: thinking-dot 1.2s ease-in-out infinite;
   --animate-ripple: ripple 2.4s ease-out infinite;
 
+  @keyframes travel-in {
+    from {
+      translate: var(--travel);
+    }
+  }
+
+  @keyframes late-in {
+    from {
+      opacity: 0;
+    }
+  }
+
   @keyframes diff-in {
     from {
       opacity: 0;
+    }
+  }
+
+  @keyframes nudge {
+    40% {
+      transform: translateY(4px);
     }
   }
 

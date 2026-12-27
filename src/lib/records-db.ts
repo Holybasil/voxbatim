@@ -287,7 +287,7 @@ export const readRecordsDay = async (sql: Sql, userId: string, timeZone: string,
         ...calendarQueries(sql, userId, timeZone, range),
         savedQuery(sql, userId, timeZone, range),
         sql.query(
-          `select a.slug, a.sentence_text, a.body->>'translation_zh' as translation,
+          `select a.slug, a.sentence_text,
              coalesce((select json_agg(distinct u.selected_text) from units u
                where u.user_id = a.user_id and u.slug = a.slug and u.sentence_text = a.sentence_text
                  and u.deleted_at is null and u.kind = 'selection' and u.selected_text is not null), '[]'::json) as marks
@@ -357,7 +357,6 @@ export const readRecordsDay = async (sql: Sql, userId: string, timeZone: string,
     explained: explained.map(row => ({
       slug: String(row.slug),
       sentenceText: String(row.sentence_text),
-      translation: typeof row.translation === "string" && row.translation !== "" ? row.translation : null,
       marks: Array.isArray(row.marks) ? row.marks.filter((mark): mark is string => typeof mark === "string") : [],
     })),
     note:

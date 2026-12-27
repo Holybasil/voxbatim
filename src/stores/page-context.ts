@@ -24,6 +24,8 @@ interface PageContextState {
   review: ReviewCard | null
   reviewToday: ReviewToday | null
   captured: Captured | null
+  visit: number
+  turnPage: () => void
   setEpisode: (spot: EpisodeSpot) => void
   clearEpisode: (slug: string) => void
   setView: (spot: EpisodeSpot) => void
@@ -56,6 +58,8 @@ export const usePageContext = create<PageContextState>((set, get) => ({
   review: null,
   reviewToday: null,
   captured: null,
+  visit: 0,
+  turnPage: () => set(state => ({ visit: state.visit + 1 })),
   setEpisode: spot => set(state => (sameSpot(state.episode, spot) ? state : { episode: spot })),
   clearEpisode: slug => set(state => (state.episode?.slug === slug ? { episode: null } : state)),
   setView: spot => set(state => (sameSpot(state.view, spot) ? state : { view: spot })),

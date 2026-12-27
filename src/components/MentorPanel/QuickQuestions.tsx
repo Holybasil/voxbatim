@@ -3,13 +3,14 @@
 import { usePathname } from "next/navigation"
 import { useShallow } from "zustand/react/shallow"
 
-import { useEffect, useEffectEvent, useMemo } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef } from "react"
 
 import { Button } from "@/components/ui/button"
+import { isAnswering } from "@/lib/ask-phase"
 import { useLinks } from "@/lib/links-sync"
 import { lastRow, pageQuestions, periodGroups, periodLemmas } from "@/lib/mentor-page-context"
 import { routeOf } from "@/lib/mentor-scope"
-import { useLastSend } from "@/lib/mentor-session-sync"
+import { chatAsks } from "@/lib/mentor-session-sync"
 import type { RecordsTarget } from "@/lib/records"
 import { savedOn } from "@/lib/records-grid"
 import { useRecordsDay, useRecordsWeek } from "@/lib/records-sync"
@@ -20,7 +21,7 @@ import { useChatPlace, usePageContext } from "@/stores/page-context"
 
 interface RowProps {
   hidden: boolean
-  onShown: () => void
+  onShown: (row: HTMLElement, cardAnswered: boolean) => void
   onAsk: (text: string) => void
 }
 
@@ -28,7 +29,7 @@ const Row = ({ hidden, onShown, onAsk, hasConfusable }: RowProps & { hasConfusab
   const { pathname, scope } = useChatPlace()
   const view = useMentorPanel(state => state.view.kind)
   const openedAt = useMentorPanel(state => state.openedAt)
-  const pending = useLastSend(scope)?.status === "pending"
+  const pending = isAnswering(chatAsks.useTurn(scope))
   const followUps = useMentorSessions(state => state.followUps[scope] ?? null)
   const page = usePageContext(
     useShallow(state => ({
@@ -53,15 +54,22 @@ const Row = ({ hidden, onShown, onAsk, hasConfusable }: RowProps & { hasConfusab
     }),
   })
   const shown = questions.join("\n")
-  const reveal = useEffectEvent(onShown)
+  const row = useRef<HTMLDivElement>(null)
+  const wasAnswered = useRef(page.answered)
+  const reveal = useEffectEvent(() => {
+    if (!row.current) return
+    onShown(row.current, page.answered && !wasAnswered.current)
+    wasAnswered.current = page.answered
+  })
 
   useEffect(() => {
+    if (!page.answered) wasAnswered.current = false
     if (shown !== "") reveal()
-  }, [shown])
+  }, [shown, page.answered])
 
   if (questions.length === 0) return null
   return (
-    <div className="mt-4 -mb-3 flex flex-wrap gap-2">
+    <div ref={row} className="mt-4 -mb-3 flex flex-wrap gap-2">
       {questions.map(question => (
         <Button key={question} variant="chip" onClick={() => onAsk(question)}>
           {question}

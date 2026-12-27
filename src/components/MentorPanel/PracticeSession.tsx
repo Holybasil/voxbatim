@@ -3,28 +3,28 @@
 import clsx from "clsx"
 import { Check, CirclePause, CirclePlay, Dumbbell, Loader2, X } from "lucide-react"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useEffectEvent } from "react"
 
+import { StoppedNote } from "@/components/AskTail"
+import MeBubble from "@/components/MeBubble"
 import { renderParts } from "@/components/caption-parts"
 import { Button } from "@/components/ui/button"
 import { ThinkingDots } from "@/components/ui/thinking-dots"
 import { type SentencePlayer, loadSentence, useSentencePlayer } from "@/hooks/use-sentence-playback"
+import { type AskTurn, drawnTurn } from "@/lib/ask-phase"
 import { timedCaption } from "@/lib/caption-words"
 import { formatPeriod } from "@/lib/mentor-overview"
 import type { FromPractice } from "@/lib/mentor-page-context"
-import { answerChoice, chooseNext, enough } from "@/lib/mentor-session-sync"
+import { answerChoice, chooseNext, enough, practiceAsks } from "@/lib/mentor-session-sync"
 import { type LessonExample, type PublicQuestion } from "@/lib/practice-flow"
 import { type PracticeEntry, useMentorSessions } from "@/stores/mentor-sessions"
 
 import { LEARNER_LANGUAGE } from "../../../shared/language.ts"
 import { spanIndex } from "../../../shared/review.ts"
+import { Answer, PendingAsk } from "./Lines"
 import MentorLine from "./MentorLine"
 
 type Playback = Pick<SentencePlayer, "playingId" | "isPaused" | "loadingId" | "elapsedMs" | "offsets" | "toggle">
-
-export const MeBubble = ({ text }: { text: string }) => (
-  <p className="max-w-[85%] self-end rounded-card bg-fg/10 px-3 py-2 text-body whitespace-pre-line text-fg">{text}</p>
-)
 
 const Example = ({ example, id, player }: { example: LessonExample; id: string; player: Playback }) => {
   const owns = player.playingId === id
@@ -167,11 +167,13 @@ type AskInChat = (redirectId: string, text: string, fromPractice: FromPractice) 
 const Entry = ({
   entry,
   openId,
+  latest,
   player,
   onAskInChat,
 }: {
   entry: PracticeEntry
   openId: string | null
+  latest: boolean
   player: Playback
   onAskInChat: AskInChat
 }) => {
@@ -206,13 +208,12 @@ const Entry = ({
     case "question":
       return <Question question={entry.question} result={entry.result} open={openId === entry.id}></Question>
     case "me":
-      return <MeBubble text={entry.text}></MeBubble>
+      return <MeBubble text={entry.text} latest={latest}></MeBubble>
     case "mentor":
       return (
         <MentorLine role={entry.tone}>
-          <p lang={LEARNER_LANGUAGE} className="whitespace-pre-line">
-            {entry.text}
-          </p>
+          <Answer text={entry.text} latest={latest}></Answer>
+          {entry.stopped && <StoppedNote></StoppedNote>}
         </MentorLine>
       )
     case "done":
@@ -258,17 +259,25 @@ const Entry = ({
   }
 }
 
-const PracticeSession = ({ onAskInChat }: { onAskInChat: AskInChat }) => {
+const PracticeSession = ({
+  turn,
+  onAskInChat,
+  onEnd,
+}: {
+  turn: AskTurn | null
+  onAskInChat: AskInChat
+  onEnd: () => void
+}) => {
   const practice = useMentorSessions(state => state.practice)
   const { audioRef, playingId, isPaused, loadingId, elapsedMs, offsets, error, toggle } = useSentencePlayer()
   const player: Playback = { playingId, isPaused, loadingId, elapsedMs, offsets, toggle }
-  const end = useRef<HTMLDivElement>(null)
-  const count = practice?.entries.length ?? 0
-  const thinking = practice?.thinking ?? false
+  const entries = practice?.entries ?? []
+  const drawn = drawnTurn(turn, entries)
+  const latestAsked = drawn ? -1 : entries.findLastIndex(entry => entry.kind === "me" && entry.asked)
+  const drillEnd = entries.findLast(entry => !("asked" in entry && entry.asked))?.id
+  const scrollToEnd = useEffectEvent(onEnd)
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "end", behavior: "smooth" })
-  }, [count, thinking])
+  useEffect(() => scrollToEnd(), [drillEnd])
 
   if (!practice) return null
   const openEntry = practice.open
@@ -284,22 +293,25 @@ const PracticeSession = ({ onAskInChat }: { onAskInChat: AskInChat }) => {
     <div className="flex flex-col gap-6 wide:pt-12">
       <audio ref={audioRef} preload="none"></audio>
       <p className="text-center text-label text-fg-muted">{formatPeriod(practice.period)}</p>
-      {practice.entries.map(entry => (
+      {entries.map((entry, index) => (
         <Entry
           key={entry.id}
           entry={entry}
           openId={openEntry?.id ?? null}
+          latest={latestAsked >= 0 && (index === latestAsked || index === latestAsked + 1)}
           player={player}
           onAskInChat={onAskInChat}
         ></Entry>
       ))}
-      {(practice.thinking || (practice.busy && count === 0)) && (
+      {drawn && practice.sessionId && (
+        <PendingAsk turn={drawn} onRetry={() => void practiceAsks.retry(practice.sessionId!)}></PendingAsk>
+      )}
+      {practice.busy && entries.length === 0 && (
         <MentorLine>
           <ThinkingDots label="The mentor is thinking"></ThinkingDots>
         </MentorLine>
       )}
       {error && <p className="text-meta text-fg-muted">{error}</p>}
-      <div ref={end}></div>
     </div>
   )
 }

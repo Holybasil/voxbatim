@@ -8,6 +8,8 @@ const NAMES = new Map([
   ["ep-a", "Inside the black box"],
   ["ep-b", "Google Cooked"],
 ])
+const translationOf = (slug: string, text: string) =>
+  slug === "ep-b" && text === "He went off on me." ? "他冲我发火。" : null
 const nameOf = (slug: string) => NAMES.get(slug) ?? slug
 
 const REVIEW = {
@@ -31,9 +33,7 @@ const DAY: RecordsDay = {
   ],
   review: REVIEW,
   saved: [{ id: "u1", expression: "go off on sth", senseZh: "大发雷霆", slug: "ep-a", lemmaKey: "go off on" }],
-  explained: [
-    { slug: "ep-b", sentenceText: "He went off on me.", translation: "他冲我发火。", marks: ["went off on"] },
-  ],
+  explained: [{ slug: "ep-b", sentenceText: "He went off on me.", marks: ["went off on"] }],
   shadowed: 4,
   note: {
     id: "n1",
@@ -95,7 +95,7 @@ const GROUPS = [
 
 describe("reviewed", () => {
   it("is the Reviewed part of a day's block, for the review page to share", () => {
-    const page = recordsPage({ target: { kind: "day", day: DAY.day }, day: DAY }, nameOf, GROUPS)
+    const page = recordsPage({ target: { kind: "day", day: DAY.day }, day: DAY }, nameOf, GROUPS, translationOf)
     expect(reviewed(REVIEW)).toEqual(page.reviewed)
     expect(reviewed(REVIEW)).toEqual({
       missed_on_first_try: ["go off on sth (大发雷霆)", "lean in (全力投入)"],
@@ -107,7 +107,7 @@ describe("reviewed", () => {
 
 describe("recordsPage", () => {
   it("puts everything a day's four tabs show into one block", () => {
-    const page = recordsPage({ target: { kind: "day", day: DAY.day }, day: DAY }, nameOf, GROUPS)
+    const page = recordsPage({ target: { kind: "day", day: DAY.day }, day: DAY }, nameOf, GROUPS, translationOf)
     expect(page.period).toEqual({ day: "2026-11-29" })
     expect(page.listened_minutes).toBe(31)
     expect(page.episodes).toEqual([
@@ -140,6 +140,7 @@ describe("recordsPage", () => {
       },
       nameOf,
       [],
+      translationOf,
     )
     expect(page.notes).toEqual({ opening: "今天只听了一集。" })
   })
@@ -173,6 +174,7 @@ describe("recordsPage", () => {
       },
       nameOf,
       [],
+      translationOf,
     )
     expect(page.notes).toEqual({
       opening: "今天你在 pull off 上又绊了一下。",
@@ -195,6 +197,7 @@ describe("recordsPage", () => {
       { target: { kind: "day", day: DAY.day }, day: { ...DAY, note: null, sessionSummary: null } },
       nameOf,
       [],
+      translationOf,
     )
     expect(page.summary).toBeNull()
     expect(page.review_summary).toBeNull()
@@ -202,7 +205,12 @@ describe("recordsPage", () => {
 
   it("puts a week's summary, practice and saved list into its block", () => {
     const saved = [{ id: "u2", expression: "lean in", senseZh: null, slug: "ep-gone", lemmaKey: "lean in" }]
-    const page = recordsPage({ target: { kind: "week", start: WEEK.start }, week: WEEK, saved }, nameOf, GROUPS)
+    const page = recordsPage(
+      { target: { kind: "week", start: WEEK.start }, week: WEEK, saved },
+      nameOf,
+      GROUPS,
+      translationOf,
+    )
     expect(page.period).toEqual({ week_from: "2026-11-23", week_to: "2026-11-29" })
     expect(page.practised_days).toBe(3)
     expect(page.lines_shadowed).toBe(6)
@@ -218,9 +226,14 @@ describe("recordsPage", () => {
   })
 
   it("is summed up in one line and sent as JSON with the Records page named", () => {
-    const records = recordsPage({ target: { kind: "day", day: DAY.day }, day: DAY }, nameOf, GROUPS)
+    const records = recordsPage({ target: { kind: "day", day: DAY.day }, day: DAY }, nameOf, GROUPS, translationOf)
     expect(pageSummary({ kind: "records", records })).toBe("Records for 2026-11-29")
-    const week = recordsPage({ target: { kind: "week", start: WEEK.start }, week: WEEK, saved: [] }, nameOf, [])
+    const week = recordsPage(
+      { target: { kind: "week", start: WEEK.start }, week: WEEK, saved: [] },
+      nameOf,
+      [],
+      translationOf,
+    )
     expect(pageSummary({ kind: "records", records: week })).toBe("Records for the week of 2026-11-23")
     const data = JSON.parse(pageBlock({ kind: "records", records }).slice(7, -8))
     expect(data.where).toMatch(/Records page/)

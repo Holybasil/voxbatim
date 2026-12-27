@@ -24,10 +24,18 @@ export type PracticeEntry =
       question: PublicQuestion
       result: { choice: number | null; answer: number | null; correct: boolean } | null
     }
-  | { kind: "me"; id: string; text: string }
-  | { kind: "mentor"; id: string; text: string; tone?: "alert" }
+  | { kind: "me"; id: string; text: string; asked?: boolean }
+  | { kind: "mentor"; id: string; text: string; tone?: "alert"; asked?: boolean; stopped?: boolean }
   | { kind: "done"; id: string; next: PracticeItem[]; chosen: string | null }
-  | { kind: "redirect"; id: string; text: string; used: boolean; item: string; question: string | null }
+  | {
+      kind: "redirect"
+      id: string
+      text: string
+      used: boolean
+      item: string
+      question: string | null
+      asked: true
+    }
 
 export interface PracticeState {
   sessionId: string | null
@@ -40,7 +48,6 @@ export interface PracticeState {
   finished: string[]
   entries: PracticeEntry[]
   busy: boolean
-  thinking: boolean
   ended: boolean
 }
 

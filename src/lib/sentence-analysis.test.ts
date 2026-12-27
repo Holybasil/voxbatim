@@ -20,6 +20,7 @@ import {
   mentorStatus,
   parseAnalysisRequest,
   parseAskRequest,
+  parseStopRequest,
   placeExpressions,
 } from "./sentence-analysis"
 
@@ -36,7 +37,6 @@ const expression: Expression = {
 }
 
 const analysis: Analysis = {
-  translation_zh: "译文",
   meaning_zh: "语境义",
   clean_en: "He took it off.",
   expressions: [expression],
@@ -57,6 +57,11 @@ describe("the schema and the TypeScript types", () => {
   it("accepts a value of each type", () => {
     expect(isAnalysis(analysis)).toBe(true)
     expect(isAskReply(reply)).toBe(true)
+  })
+
+  it("still accepts an analysis stored with the retired translation", () => {
+    expect(isAnalysis({ ...analysis, translation_zh: "译文" })).toBe(true)
+    expect(isAnalysis({ ...analysis, translation_zh: 1 })).toBe(false)
   })
 
   it("names exactly the fields the types declare", () => {
@@ -253,9 +258,29 @@ describe("parseAnalysisRequest", () => {
   })
 })
 
+const ID = "0b5c2f0e-3f43-4a8e-9d55-0f6b0a5f3c11"
+
+describe("parseStopRequest", () => {
+  const valid = { id: ID, slug: "ep", sentenceText: "Hi.", text: "" }
+
+  it("takes the words on screen, none included, up to the limit", () => {
+    expect(parseStopRequest(valid)).toEqual(valid)
+    expect(parseStopRequest({ ...valid, text: "x".repeat(8001) })).toBeNull()
+    expect(parseStopRequest({ ...valid, text: undefined })).toBeNull()
+    expect(parseStopRequest({ ...valid, id: `${ID}:answer` })).toBeNull()
+  })
+})
+
 describe("parseAskRequest", () => {
+  it("gives a request without an id its own, and refuses one that is not a UUID", () => {
+    const old = { slug: "ep", sentenceText: "Hi.", question: "why?" }
+    expect(parseAskRequest(old)?.id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(parseAskRequest({ ...old, id: "x" })).toBeNull()
+  })
+
   it("trims the question and refuses an empty or oversized one", () => {
-    expect(parseAskRequest({ slug: "ep", sentenceText: "Hi.", question: "  why?  " })).toEqual({
+    expect(parseAskRequest({ id: ID, slug: "ep", sentenceText: "Hi.", question: "  why?  " })).toEqual({
+      id: ID,
       slug: "ep",
       sentenceText: "Hi.",
       question: "why?",
@@ -266,6 +291,13 @@ describe("parseAskRequest", () => {
 })
 
 describe("askMessage", () => {
+  it("leaves out an old analysis' translation", () => {
+    const input = { sentenceText: "He took it off.", saved: [], history: [], question: "?" }
+    expect(askMessage({ ...input, analysis: { translation_zh: "译文", ...analysis } })).toBe(
+      askMessage({ ...input, analysis }),
+    )
+  })
+
   it("shows the entries an earlier answer gave under that answer, and nothing under a turn without entries", () => {
     const message = askMessage({
       sentenceText: "He took it off.",

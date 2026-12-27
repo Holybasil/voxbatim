@@ -66,10 +66,12 @@ const knownCause = (line: Exclude<StreamLine, { type: "delta" }>) => {
 export const readStream = async (
   stream: ReadableStream<string>,
   onText: (text: string) => void,
+  onFirst?: () => void,
 ): Promise<Exclude<StreamLine, { type: "delta" }> | null> => {
   const reader = stream.getReader()
   let buffer = ""
   let text = ""
+  let begun = false
   try {
     for (;;) {
       const { value, done } = await reader.read()
@@ -88,6 +90,8 @@ export const readStream = async (
         }
         if (!isLine(line)) return null
         if (line.type !== "delta") return knownCause(line)
+        if (!begun) onFirst?.()
+        begun = true
         text += line.text
       }
       if (text !== before) onText(text)

@@ -5,7 +5,7 @@ import { ChevronUp, type LucideIcon } from "lucide-react"
 import { AnimatePresence } from "motion/react"
 import * as m from "motion/react-m"
 
-import type { ComponentProps, ReactNode } from "react"
+import { type ComponentProps, type ReactNode, useCallback, useState } from "react"
 
 import { EASE_DRAWER, FOLD_SECONDS } from "@/lib/motion"
 
@@ -19,6 +19,20 @@ type FoldCardProps = Omit<ComponentProps<"div">, "title"> & {
   onToggle: () => void
 }
 
+export const useFolds = <Kind,>() => {
+  const [folded, setFolded] = useState<ReadonlySet<Kind>>(() => new Set())
+  const fold = useCallback(
+    (kind: Kind) =>
+      setFolded(current => {
+        const next = new Set(current)
+        if (!next.delete(kind)) next.add(kind)
+        return next
+      }),
+    [],
+  )
+  return [folded, fold] as const
+}
+
 export const CountBadge = ({ count, className }: { count: number; className?: string }) => (
   <span
     className={clsx(
@@ -28,6 +42,18 @@ export const CountBadge = ({ count, className }: { count: number; className?: st
   >
     {count}
   </span>
+)
+
+export const FoldTitle = ({ name, open, count }: { name: string; open: boolean; count: number }) => (
+  <>
+    {name}
+    {!open && (
+      <span className="text-meta font-normal text-fg-muted">
+        {" · "}
+        <span className="font-num">{count}</span>
+      </span>
+    )}
+  </>
 )
 
 const FoldCard = ({

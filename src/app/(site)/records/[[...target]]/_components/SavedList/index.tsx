@@ -19,14 +19,7 @@ import { timedCaption } from "@/lib/caption-words"
 import { pausedRefusal, pausedUntilOfError } from "@/lib/db-paused"
 import { type EpisodeAssets, loadEpisodeAssets } from "@/lib/episode-assets"
 import { useLinks } from "@/lib/links-sync"
-import {
-  type ExpressionEntry,
-  entryOf,
-  recordsMatch,
-  relatedCount,
-  relatedOf,
-  visibleStack,
-} from "@/lib/related-expressions"
+import { type ExpressionEntry, entryOf, recordsMatch, visibleStack } from "@/lib/related-expressions"
 import { type SavedGroup, freezeOrder, groupBySentence } from "@/lib/saved-groups"
 import { needsSenseRetry, retrySensesOnce } from "@/lib/sense-retry"
 import { findSentenceWindow } from "@/lib/sentence-audio"
@@ -65,11 +58,9 @@ interface ExpressionState {
   open: boolean
   stack: ExpressionEntry[]
   cardKey: string | null
-  from: DOMRect | null
-  fromMentor: boolean
 }
 
-const CLOSED_EXPRESSION: ExpressionState = { open: false, stack: [], cardKey: null, from: null, fromMentor: false }
+const CLOSED_EXPRESSION: ExpressionState = { open: false, stack: [], cardKey: null }
 
 const SIGN_IN_HREF = signInHref("/records")
 
@@ -208,11 +199,6 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
   const targetReady = pull === "ok" || cachedUnit(unitsView, target) !== undefined
   const clearTarget = useCallback(() => void setTarget(null, { history: "replace" }), [setTarget])
   const links = useLinks()
-  const linkMap = links.data
-  const hasRelated = useCallback(
-    (lemmaKey: string) => linkMap !== undefined && relatedCount(relatedOf(lemmaKey, units, linkMap)) > 0,
-    [linkMap, units],
-  )
   const unitDetails = useUnitDetails()
   const details = unitDetails.data
 
@@ -235,7 +221,6 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
   const [mentorAssets, setMentorAssets] = useState<{ key: string; assets: EpisodeAssets | null } | null>(null)
   const [expression, setExpression] = useState<ExpressionState>(CLOSED_EXPRESSION)
   const [handoff, setHandoff] = useState<ExpressionState | null>(null)
-  const [mentorFade, setMentorFade] = useState(false)
   const mentorKey = useRef<string | null>(null)
 
   useEffect(() => {
@@ -275,20 +260,8 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
         open: true,
         stack: [entryOf(unit)],
         cardKey: JSON.stringify([unit.slug, unit.sentenceText]),
-        from: null,
-        fromMentor: false,
       }),
     [setExpression],
-  )
-
-  const viewExpression = useCallback(
-    (unit: Unit, from: DOMRect) => {
-      const cardKey = mentorKey.current
-      setMentorFade(true)
-      closeMentor()
-      setExpression({ open: true, stack: [entryOf(unit)], cardKey, from, fromMentor: true })
-    },
-    [setExpression, closeMentor],
   )
 
   const [arrived, setArrived] = useState<string | null>(null)
@@ -303,8 +276,6 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
         open: true,
         stack: [entryOf(unit)],
         cardKey: group.key,
-        from: null,
-        fromMentor: false,
       }
       if (mentor.card !== null) {
         setMentor(current => ({ ...current, open: false }))
@@ -367,8 +338,6 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
     const chip = expression.stack[0]
     if (!chip) return true
     const cardElement = expression.cardKey ? byData("card", expression.cardKey) : undefined
-    if (expression.fromMentor && expression.cardKey)
-      return focusFirst([byData("mentor-trigger", expression.cardKey), byData("expression-chip", chip.unitId)])
     return focusFirst([
       byData("expression-chip", chip.unitId),
       cardElement?.querySelector<HTMLElement>("[data-expression-chip]"),
@@ -490,16 +459,12 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
           mentorKey.current = null
           setMentor({ open: false, card: null })
           setMentorAssets(null)
-          setMentorFade(false)
           if (handoff) setExpression(handoff)
           setHandoff(null)
         }}
         morphStart={null}
         finalFocus={focusMentorCard}
         stored
-        fadeOut={mentorFade}
-        onViewExpression={viewExpression}
-        hasRelated={hasRelated}
         slug={card?.slug ?? ""}
         episodeName={card?.episodeName ?? ""}
         sentenceText={card?.sentenceText ?? ""}
@@ -527,7 +492,6 @@ const SavedListBody = ({ keep, hold, empty }: SavedListProps) => {
         onPush={entry => setExpression(current => ({ ...current, stack: [...visible, entry] }))}
         onBack={() => setExpression(current => ({ ...current, stack: visible.slice(0, -1) }))}
         finalFocus={focusExpressionChip}
-        morphFrom={expression.from}
       ></ExpressionDialog>
     </>
   )

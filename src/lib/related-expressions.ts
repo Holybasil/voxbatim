@@ -34,15 +34,17 @@ export const newestOf = (units: readonly Unit[]) =>
 
 export const emptyRelated = (): Related => ({ near: [], related: [], confusable: [], contrast: [] })
 
-const byRank = (a: { rank: number | null; label: string }, b: { rank: number | null; label: string }) =>
-  (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.label.localeCompare(b.label)
+type Ranked = RelatedLemma & { rank: number | null }
+
+const byRank = (a: Ranked, b: Ranked) =>
+  (a.rank ?? Infinity) - (b.rank ?? Infinity) || newestOf(b.units).createdAt.localeCompare(newestOf(a.units).createdAt)
 
 export const relatedOf = (lemmaKey: string, units: readonly Unit[], map: LinkMap): Related => {
   const byLemma = unitsByLemma(units)
   const seen = new Set<string>()
   const candidates = Object.fromEntries(RELATIONS.map(relation => [relation, []])) as unknown as Record<
     Relation,
-    (RelatedLemma & { rank: number | null })[]
+    Ranked[]
   >
   for (const link of map.links) {
     if (link.a !== lemmaKey && link.b !== lemmaKey) continue
@@ -81,9 +83,9 @@ export const intoLanes = <T>(blocks: readonly T[], heights: readonly number[], g
   return lanes
 }
 
-export interface PlacedLanes {
+export interface PlacedLanes<Kind extends string = Relation> {
   shape: string
-  lanes: Relation[][]
+  lanes: Kind[][]
 }
 
 export const presentRelations = (related: Related) => RELATIONS.filter(relation => related[relation].length > 0)
@@ -91,18 +93,18 @@ export const presentRelations = (related: Related) => RELATIONS.filter(relation 
 export const relatedShape = (related: Related, present: readonly Relation[]) =>
   present.map(relation => `${relation}:${related[relation].map(item => item.lemmaKey).join(",")}`).join("|")
 
-export const relatedLanes = (
-  related: Related,
-  present: Relation[],
+export const placedLanes = <Kind extends string>(
+  present: Kind[],
+  sizes: readonly number[],
   shape: string,
   wide: boolean,
-  placed: PlacedLanes | undefined,
-): Relation[][] => {
+  placed: PlacedLanes<Kind> | undefined,
+): Kind[][] => {
   if (!wide || present.length < 2) return [present]
   if (placed?.shape === shape) return placed.lanes
   return intoLanes(
     present,
-    present.map(relation => related[relation].length + 1),
+    sizes.map(size => size + 1),
     0,
   )
 }

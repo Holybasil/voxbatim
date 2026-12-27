@@ -1,3 +1,5 @@
+import { containsWords } from "../../shared/review.ts"
+
 interface LibraryLine {
   slug: string
   name: string
@@ -29,14 +31,6 @@ export const buildIndex = episodes => {
   return { lines, wordCounts }
 }
 
-const contains = (haystack, needle) => {
-  outer: for (let at = 0; at + needle.length <= haystack.length; at++) {
-    for (let i = 0; i < needle.length; i++) if (haystack[at + i] !== needle[i]) continue outer
-    return true
-  }
-  return false
-}
-
 export const matchability = (forms, wordCounts) => {
   const tokenized = forms.map(tokensOf).filter(tokens => tokens.length > 0)
   if (tokenized.some(tokens => tokens.length > 1)) return { matchable: true, reason: "multiword" }
@@ -51,7 +45,7 @@ export const findMatches = (index, forms, exclude, limit = MATCH_LIMIT) => {
   const hits = index.lines.filter(
     line =>
       !(line.slug === exclude.slug && line.text === exclude.text) &&
-      needles.some(needle => contains(line.tokens, needle)),
+      needles.some(needle => containsWords(line.tokens, needle)),
   )
   const byLength = [...hits].sort((a, b) => a.text.length - b.text.length)
   const picked: LibraryLine[] = []

@@ -254,6 +254,8 @@ const SentenceDrawer = ({
 
   const noteThisLine = () => {
     unpick()
+    pausedEpisodeRef.current = false
+    episodeAudioRef.current?.pause()
     actionsRef.current?.close()
     flow.beginSelecting(line)
   }

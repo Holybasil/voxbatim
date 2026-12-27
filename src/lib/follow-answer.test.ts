@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { type FollowGeometry, followTop } from "./follow-answer"
+import { type FollowGeometry, followTop, restTop, scrollsToRow } from "./follow-answer"
 
 const LINE = 24
 const PAD = 24
@@ -48,5 +48,31 @@ describe("followTop", () => {
 
   it("does nothing when everything fits", () => {
     expect(followTop(at({ scrollTop: 0, maxTop: 0 }))).toBeNull()
+  })
+})
+
+describe("restTop", () => {
+  it("rests on the last question from below or above, and at the end when everything after it fits", () => {
+    expect(restTop(at({ scrollTop: 900, maxTop: 900 }))).toBe(400 - PAD)
+    expect(restTop(at({ scrollTop: 0, maxTop: 900 }))).toBe(400 - PAD)
+    expect(restTop(at({ scrollTop: 0, maxTop: 200 }))).toBe(200)
+    expect(restTop(at({ scrollTop: 400 - PAD, maxTop: 900 }))).toBeNull()
+  })
+})
+
+describe("scrollsToRow", () => {
+  const row = { cardAnswered: false, placed: false, below: 36, rowHeight: 36 }
+
+  it("brings the quick questions in only when the conversation was already at its end", () => {
+    expect(scrollsToRow(row)).toBe(true)
+    expect(scrollsToRow({ ...row, below: 300 })).toBe(false)
+  })
+
+  it("leaves it to the follower while it holds the conversation", () => {
+    expect(scrollsToRow({ ...row, placed: true })).toBe(false)
+  })
+
+  it("always does after a review card is answered", () => {
+    expect(scrollsToRow({ ...row, cardAnswered: true, placed: true, below: 300 })).toBe(true)
   })
 })

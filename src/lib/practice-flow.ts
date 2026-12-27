@@ -5,6 +5,7 @@ import { spanIndex } from "../../shared/review.ts"
 import { type Weakness, isWeakness } from "../../shared/weakness.ts"
 import { gradeCloze } from "./cloze"
 import type { PractiseRow } from "./mentor-overview"
+import { MAX_QUESTION_LENGTH, askId } from "./sentence-analysis"
 import { MAX_ID_LENGTH } from "./units-payload"
 import { stringHash } from "./warm-copy"
 
@@ -291,6 +292,11 @@ export const gradePractice = (question: LessonQuestion, answer: PracticeAnswer):
   return { correct, choice: null, replyZh: correct ? null : question.whyWrong || null }
 }
 
+export const draftPracticeReply = (partial: unknown): string => {
+  const reply = partial as { out_of_scope?: unknown; reply_zh?: unknown } | null
+  return reply?.out_of_scope === false && typeof reply.reply_zh === "string" ? reply.reply_zh : ""
+}
+
 export const parsePracticeAnswer = (value: unknown): PracticeAnswer | null => {
   if (!isRecord(value)) return null
   const choice = value.choice
@@ -311,7 +317,6 @@ export const parsePracticeAnswer = (value: unknown): PracticeAnswer | null => {
 }
 
 export const MAX_ITEM_LENGTH = 300
-export const MAX_PRACTICE_MESSAGE_LENGTH = 1000
 
 export type PracticeRequest =
   | { action: "start"; overviewId: string; profileId: string }
@@ -319,6 +324,7 @@ export type PracticeRequest =
   | { action: "answer"; sessionId: string; lessonId: string; questionId: string; answer: PracticeAnswer }
   | {
       action: "ask"
+      id: string
       sessionId: string
       item: string
       lessonId: string | null
@@ -327,10 +333,10 @@ export type PracticeRequest =
     }
   | { action: "end"; sessionId: string }
 
-const idOf = (value: unknown) =>
+export const idOf = (value: unknown) =>
   typeof value === "string" && value !== "" && value.length <= MAX_ID_LENGTH ? value : null
 
-const boundedText = (value: unknown, max: number) => {
+export const boundedText = (value: unknown, max: number) => {
   if (typeof value !== "string") return null
   const trimmed = value.trim()
   return trimmed === "" || trimmed.length > max ? null : trimmed
@@ -356,12 +362,13 @@ export const parsePracticeRequest = (body: unknown): PracticeRequest | null => {
     }
     case "ask": {
       const item = boundedText(body.item, MAX_ITEM_LENGTH)
-      const text = boundedText(body.text, MAX_PRACTICE_MESSAGE_LENGTH)
+      const text = boundedText(body.text, MAX_QUESTION_LENGTH)
       const lessonId = body.lessonId === null ? null : idOf(body.lessonId)
       const questionId = body.questionId === null ? null : idOf(body.questionId)
-      if (!sessionId || !item || !text) return null
+      const id = askId(body.id)
+      if (!sessionId || !item || !text || !id) return null
       if ((body.lessonId !== null && !lessonId) || (body.questionId !== null && !questionId)) return null
-      return { action: "ask", sessionId, item, lessonId, questionId, text }
+      return { action: "ask", id, sessionId, item, lessonId, questionId, text }
     }
     case "end":
       return sessionId ? { action: "end", sessionId } : null

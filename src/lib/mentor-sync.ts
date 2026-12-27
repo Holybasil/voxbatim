@@ -1,62 +1,20 @@
-import { queryOptions, skipToken, useMutation, useMutationState, useQuery } from "@tanstack/react-query"
+import { queryOptions, skipToken, useMutation, useQuery } from "@tanstack/react-query"
 
 import { useSyncExternalStore } from "react"
 
-import { markPaused, markReachable } from "@/stores/notices"
-
-import { isPausedDay, pausedUntilOf } from "./db-paused"
-import { STREAM_TYPE, readStream } from "./mentor-stream"
-import type { ModelCause } from "./model-cause"
-import { notSetUpOf } from "./not-set-up"
-import { json, recheckSession } from "./pull"
+import type { Returned } from "./ask-phase"
+import { createAskTurns, mergeMessages } from "./ask-turns"
+import { MentorError, type MentorFailure, exchange, isMessage } from "./mentor-exchange"
 import { getQueryClient } from "./query-client"
-import type { AnalysisAnswer, AnalysisRequest, AskRequest, MentorMessage } from "./sentence-analysis"
-
-export type MentorFailure =
-  "signed-out" | "fuse" | "not-set-up" | "changed" | "model" | "storage" | "paused" | "no-analysis" | "unreachable"
-
-export class MentorError extends Error {
-  readonly failure: MentorFailure
-  readonly question: MentorMessage | null
-  readonly modelCause: ModelCause | null
-  readonly threw: boolean
-  readonly until: string | null
-
-  constructor(
-    failure: MentorFailure,
-    question: MentorMessage | null = null,
-    modelCause: ModelCause | null = null,
-    threw = false,
-    until: string | null = null,
-  ) {
-    super(failure)
-    this.failure = failure
-    this.question = question
-    this.modelCause = modelCause
-    this.threw = threw
-    this.until = until
-  }
-}
-
-const FAILURE_BY_STATUS: Record<number, MentorFailure> = {
-  401: "signed-out",
-  409: "no-analysis",
-  429: "fuse",
-  502: "model",
-  503: "storage",
-}
-
-const isMessage = (value: unknown): value is MentorMessage => {
-  if (typeof value !== "object" || value === null) return false
-  const message = value as Record<string, unknown>
-  return (
-    typeof message.id === "string" &&
-    (message.role === "user" || message.role === "assistant") &&
-    typeof message.content === "string" &&
-    Array.isArray(message.expressions) &&
-    typeof message.createdAt === "string"
-  )
-}
+import {
+  type AnalysisAnswer,
+  type AnalysisRequest,
+  type AskRequest,
+  MAX_STOPPED_LENGTH,
+  type MentorMessage,
+  type StopRequest,
+  draftReply,
+} from "./sentence-analysis"
 
 const isAnswer = (value: unknown): value is AnalysisAnswer => {
   if (typeof value !== "object" || value === null) return false
@@ -98,71 +56,17 @@ export const useDraft = (key: string) =>
     () => "",
   )
 
-export const post = async (endpoint: string, body: unknown, draftKey: string): Promise<unknown> => {
+export const post = (endpoint: string, body: unknown, draftKey: string) => {
   writeDraft(draftKey, "")
-  let response: Response
-  try {
-    response = await fetch(endpoint, json("POST", body))
-  } catch {
-    throw new MentorError("unreachable", null, null, true)
-  }
-  if (response.ok && response.body && response.headers.get("content-type")?.startsWith(STREAM_TYPE)) {
-    let last: Awaited<ReturnType<typeof readStream>>
-    try {
-      last = await readStream(response.body.pipeThrough(new TextDecoderStream()), text => writeDraft(draftKey, text))
-    } catch {
-      throw new MentorError("unreachable")
-    }
-    if (last?.type === "done") {
-      markReachable()
-      return last.payload
-    }
-    const question = last?.question
-    const until = last?.failure === "paused" && isPausedDay(last.until) ? last.until : null
-    if (until) markPaused(until)
-    throw new MentorError(
-      last?.failure === "paused" && !until ? "storage" : (last?.failure ?? "unreachable"),
-      isMessage(question) ? question : null,
-      last?.type === "error" ? (last.cause ?? null) : null,
-      false,
-      until,
-    )
-  }
-  let payload: unknown = null
-  try {
-    payload = await response.json()
-  } catch {}
-  if (!response.ok) {
-    const { question, error } = (payload ?? {}) as { question?: unknown; error?: unknown }
-    if (response.status === 401) recheckSession()
-    const until = response.status === 503 ? pausedUntilOf(payload) : null
-    if (until) {
-      markPaused(until)
-      throw new MentorError("paused", isMessage(question) ? question : null, null, false, until)
-    }
-    const failure = notSetUpOf(response.status, payload)
-      ? "not-set-up"
-      : response.status === 400 && error === "unknown sentence"
-        ? "changed"
-        : FAILURE_BY_STATUS[response.status]
-    throw new MentorError(failure ?? "unreachable", isMessage(question) ? question : null)
-  }
-  markReachable()
-  return payload
+  return exchange(endpoint, body, { onText: text => writeDraft(draftKey, text) })
 }
-
-export const failureOf = (error: unknown): MentorFailure =>
-  error instanceof MentorError ? error.failure : "unreachable"
 
 export const analysisKey = (slug: string, sentenceText: string) => ["mentor", "analysis", slug, sentenceText] as const
 
 const analysisDraftKey = (slug: string, sentenceText: string) => JSON.stringify(analysisKey(slug, sentenceText))
 const askKey = (slug: string, sentenceText: string) => ["mentor", "ask", slug, sentenceText] as const
 
-const askDraftKey = (slug: string, sentenceText: string) => JSON.stringify(askKey(slug, sentenceText))
-
 export const useAnalysisDraft = (slug: string, sentenceText: string) => useDraft(analysisDraftKey(slug, sentenceText))
-export const useAskDraft = (slug: string, sentenceText: string) => useDraft(askDraftKey(slug, sentenceText))
 
 const PENDING_POLL_MS = 2000
 
@@ -181,37 +85,77 @@ const fetchAnalysis = async (request: AnalysisRequest) => {
 export const analysisQuery = (request: AnalysisRequest | null) =>
   queryOptions({
     queryKey: analysisKey(request?.slug ?? "", request?.sentenceText ?? ""),
-    queryFn: request ? () => fetchAnalysis(request) : skipToken,
+    queryFn: request
+      ? async () => {
+          const answer = await fetchAnalysis(request)
+          if (answer.status === "done") waitForAnswer(request, answer.messages.at(-1))
+          return answer
+        }
+      : skipToken,
     staleTime: Infinity,
     refetchInterval: query => (query.state.data?.status === "pending" ? PENDING_POLL_MS : false),
   })
 
 export const useAnalysis = (request: AnalysisRequest | null) => useQuery(analysisQuery(request))
 
-const appendMessages = (request: AskRequest, messages: MentorMessage[]) =>
+const changeMessages = (request: AskRequest, change: (messages: MentorMessage[]) => MentorMessage[]) =>
   getQueryClient().setQueryData<AnalysisAnswer>(analysisKey(request.slug, request.sentenceText), answer =>
-    answer?.status === "done" ? { ...answer, messages: [...answer.messages, ...messages] } : answer,
+    answer?.status === "done" ? { ...answer, messages: change(answer.messages) } : answer,
   )
+
+const turnKey = (slug: string, sentenceText: string) => JSON.stringify(askKey(slug, sentenceText))
+
+const STAYS_FAILED: readonly MentorFailure[] = ["model", "storage", "fuse", "not-set-up"]
+
+const asks = createAskTurns<AskRequest, MentorMessage>({
+  keyOf: ({ slug, sentenceText }) => turnKey(slug, sentenceText),
+  ask: (request, listening) => exchange("/api/mentor/ask", request, listening),
+  stop: ({ id, slug, sentenceText }, text, signal) => {
+    const body: StopRequest = { id, slug, sentenceText, text: text.slice(0, MAX_STOPPED_LENGTH) }
+    return exchange("/api/mentor/ask/stop", body, { signal })
+  },
+  draft: draftReply,
+  isMessage,
+  put: (request, messages) => changeMessages(request, held => mergeMessages(held, messages)),
+  drop: request => changeMessages(request, held => held.filter(message => message.id !== request.id)),
+  read: async ({ slug, sentenceText }) => {
+    const answer = await exchange("/api/mentor/analysis", { slug, sentenceText })
+    return isAnswer(answer) && answer.status === "done" ? answer.messages : null
+  },
+  reload: ({ slug, sentenceText }) => void getQueryClient().resetQueries({ queryKey: analysisKey(slug, sentenceText) }),
+  staysFailed: failure => STAYS_FAILED.includes(failure),
+})
+
+const waitForAnswer = ({ slug, sentenceText }: AnalysisRequest, last?: MentorMessage) => {
+  if (last?.role === "user")
+    asks.adopt({ id: last.id, slug, sentenceText, question: last.content }, Date.parse(last.createdAt))
+}
+
+export const sendQuestion = asks.send
+
+export const retryQuestion = (slug: string, sentenceText: string) => asks.retry(turnKey(slug, sentenceText))
 
 export const useAsk = (slug: string, sentenceText: string) =>
   useMutation({
     mutationKey: askKey(slug, sentenceText),
-    mutationFn: async (request: AskRequest) => {
-      const reply = (await post("/api/mentor/ask", request, askDraftKey(request.slug, request.sentenceText))) as {
-        messages?: unknown
-      }
-      const messages = Array.isArray(reply?.messages) ? reply.messages.filter(isMessage) : []
-      if (messages.length === 0) throw new MentorError("unreachable")
-      return messages
-    },
-    onSuccess: (messages, request) => appendMessages(request, messages),
-    onError: (error, request) => {
-      if (error instanceof MentorError && error.question) appendMessages(request, [error.question])
-    },
+    networkMode: "always",
+    mutationFn: (request: AskRequest | "retry") =>
+      request === "retry" ? retryQuestion(slug, sentenceText) : sendQuestion(request),
   })
 
-export const usePendingQuestion = (slug: string, sentenceText: string) =>
-  useMutationState({
-    filters: { mutationKey: askKey(slug, sentenceText), exact: true, status: "pending" },
-    select: mutation => (mutation.state.variables as AskRequest).question,
-  }).at(-1) ?? null
+export const stopQuestion = (slug: string, sentenceText: string) => asks.stop(turnKey(slug, sentenceText))
+
+export const useStopAsk = (slug: string, sentenceText: string) =>
+  useMutation({
+    networkMode: "always",
+    mutationFn: () => stopQuestion(slug, sentenceText),
+  })
+
+export const askTurn = (slug: string, sentenceText: string) => asks.turnAt(turnKey(slug, sentenceText))
+
+export const useAskTurn = (slug: string, sentenceText: string) => asks.useTurn(turnKey(slug, sentenceText))
+
+export const justAnswered = (slug: string, sentenceText: string) => asks.justAnswered(turnKey(slug, sentenceText))
+
+export const takeReturned = (slug: string, sentenceText: string, box: (returned: Returned) => void) =>
+  asks.takeReturned(turnKey(slug, sentenceText), box)

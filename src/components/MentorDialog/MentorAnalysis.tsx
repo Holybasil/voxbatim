@@ -1,11 +1,11 @@
 "use client"
 
-import type { AnalysisContext, PlacedAnalysis, PlacedExpression } from "@/lib/sentence-analysis"
+import type { PlacedAnalysis, PlacedExpression } from "@/lib/sentence-analysis"
 import type { UnitDraft } from "@/lib/units-store"
 
 import { LEARNER_LANGUAGE } from "../../../shared/language.ts"
 import ExpressionCard, { type CardControls } from "./ExpressionCard"
-import SavedBefore from "./SavedBefore"
+import type { SavedBeforeControls } from "./SavedBefore"
 import Section from "./Section"
 
 const MentorAnalysis = ({
@@ -14,14 +14,14 @@ const MentorAnalysis = ({
   draftFor,
   streaming = false,
   controls,
-  context = null,
+  savedBefore,
 }: {
   result: PlacedAnalysis
-  context?: AnalysisContext | null
   sentenceText: string
   draftFor: (expression: PlacedExpression) => UnitDraft | null
   streaming?: boolean
   controls?: CardControls
+  savedBefore: SavedBeforeControls
 }) => {
   const saveable = result.expressions.some(expression => draftFor(expression) !== null)
 
@@ -50,6 +50,7 @@ const MentorAnalysis = ({
                   draftFor={draftFor}
                   streaming={streaming}
                   controls={controls}
+                  savedBefore={savedBefore}
                 ></ExpressionCard>
               ))}
             </ul>
@@ -87,8 +88,6 @@ const MentorAnalysis = ({
           ))}
         </Section>
       )}
-
-      {context && context.savedBefore.length > 0 && <SavedBefore items={context.savedBefore}></SavedBefore>}
     </div>
   )
 }

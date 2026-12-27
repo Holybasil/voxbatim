@@ -1,48 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { isPausedError, pausedUntil, pausedUntilOf, refusesUpFront, untilLabel } from "./db-paused"
-
-class NeonDbError extends Error {
-  code: string | undefined
-  constructor(message: string, code?: string) {
-    super(message)
-    this.code = code
-  }
-}
+import { pausedUntil, pausedUntilOf, refusesUpFront, untilLabel } from "./db-paused"
 
 const at = (iso: string) => Date.parse(iso)
-
-describe("isPausedError", () => {
-  it("recognises the driver's error for a project over its transfer quota", () => {
-    expect(
-      isPausedError(
-        new NeonDbError("Server error (HTTP status 402): Your project has exceeded the data transfer quota."),
-      ),
-    ).toBe(true)
-  })
-
-  it("recognises a 402 whatever its body says", () => {
-    expect(isPausedError(new NeonDbError("Server error (HTTP status 402): "))).toBe(true)
-  })
-
-  it("recognises the quota sentences without the status", () => {
-    expect(isPausedError(new Error("Your project has exceeded the compute time quota."))).toBe(true)
-    expect(isPausedError(new Error("Your project has exceeded the data transfer quota."))).toBe(true)
-  })
-
-  it("recognises a compute that ran out of CU-hours", () => {
-    expect(isPausedError(new NeonDbError("compute time quota exceeded", "53000"))).toBe(true)
-  })
-
-  it("leaves every other failure alone", () => {
-    expect(isPausedError(new NeonDbError("Server error (HTTP status 500): internal"))).toBe(false)
-    expect(isPausedError(new NeonDbError("Error connecting to database: TypeError: fetch failed"))).toBe(false)
-    expect(isPausedError(new NeonDbError("duplicate key", "23505"))).toBe(false)
-    expect(isPausedError(new TypeError("fetch failed"))).toBe(false)
-    expect(isPausedError(null)).toBe(false)
-    expect(isPausedError("Server error (HTTP status 402)")).toBe(false)
-  })
-})
 
 describe("pausedUntil", () => {
   it("is the first of next month, in UTC", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { revealTop } from "./reveal"
 
-const pane = { scrollTop: 400, clientHeight: 600, topInset: 24, bottomInset: 56 }
+const pane = { scrollTop: 400, clientHeight: 600, scrollHeight: 4000, topInset: 24, bottomInset: 56 }
 
 describe("revealTop", () => {
   it("leaves a card that already sits clear of both edges", () => {
@@ -28,5 +28,11 @@ describe("revealTop", () => {
 
   it("never asks for a negative scroll position", () => {
     expect(revealTop({ ...pane, scrollTop: 10, cardTop: 0, cardHeight: 200 })).toBe(0)
+  })
+
+  it("never asks for more than the pane can scroll", () => {
+    const end = { ...pane, scrollHeight: 1200, cardTop: 850, cardHeight: 310 }
+    expect(revealTop(end)).toBe(600)
+    expect(revealTop({ ...end, scrollTop: 600 })).toBeNull()
   })
 })
