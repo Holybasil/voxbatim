@@ -50,7 +50,7 @@ jobs:
           MODE: ${{ inputs.mode || '--apply' }}
         run: node --env-file-if-exists=.env.local scripts/mentor/daily.ts "$MODE" --out mentor-daily-out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mentor-daily-${{ github.run_id }}
