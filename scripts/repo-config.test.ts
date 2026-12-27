@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { existsSync, readFileSync, readdirSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { describe, it } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -30,11 +30,12 @@ describe("repository config", () => {
     assert.match(JSON.parse(read("package.json")).packageManager ?? "", /^pnpm@/)
   })
 
-  it("has the skills and the evening prompt follow the configured language, never name Chinese", () => {
-    const skills = readdirSync(join(root, "claude-config/skills")).map(name => `claude-config/skills/${name}/SKILL.md`)
-    const routine = readdirSync(join(root, ".claude/routine"))
-      .filter(name => name.endsWith(".md"))
-      .map(name => `.claude/routine/${name}`)
-    for (const file of [...skills, ...routine]) assert.doesNotMatch(read(file), /index\.zh\b|chinese/i, file)
+  it("has its own skills and the evening prompt follow the configured language, never name Chinese", () => {
+    // Listed by name: context.md and any added skill are the reader's own words, and may say Chinese.
+    const skills = ["add-episode", "apple-transcript", "fix-captions"].map(
+      name => `claude-config/skills/${name}/SKILL.md`,
+    )
+    for (const file of [...skills, ".claude/routine/local-task-prompt.md"])
+      assert.doesNotMatch(read(file), /index\.zh\b|chinese/i, file)
   })
 })
