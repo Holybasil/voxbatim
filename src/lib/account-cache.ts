@@ -74,5 +74,7 @@ export const signOut = async (client: QueryClient) => {
   forgetBubbleDismissals()
   await persister.removeClient()
   writeStoredAccount("")
+  // A full page load drops everything the signed-out account left in memory.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign("/")
 }

@@ -86,7 +86,8 @@ describe("the schema and the TypeScript types", () => {
   })
 
   it("rejects a missing field, an extra field, a wrong type and a value outside an enum", () => {
-    const { meaning_zh: _, ...missing } = analysis
+    const missing: Partial<typeof analysis> = { ...analysis }
+    delete missing.meaning_zh
     expect(isAnalysis(missing)).toBe(false)
     expect(isAnalysis({ ...analysis, extra: "x" })).toBe(false)
     expect(isAnalysis({ ...analysis, grammar: "x" })).toBe(false)

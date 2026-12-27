@@ -64,7 +64,7 @@ const shapeOf = (learner: AssessedWord) => {
   const syllables = counts
     ? counts.map((phonemes, i) => ({ grapheme: azure[i].grapheme, phonemes, accuracy: azure[i].accuracy }))
     : []
-  return { names, syllables, respelled: respelledPieces(names, spansOf(names.length, syllables)) }
+  return { syllables, respelled: respelledPieces(names, spansOf(names.length, syllables)) }
 }
 
 export const hintFor = (
@@ -73,7 +73,7 @@ export const hintFor = (
   original: readonly AssessedPhoneme[] | null,
 ): ShadowHint => {
   const word = trimmed(token)
-  const { names, syllables, respelled } = shapeOf(learner)
+  const { syllables, respelled } = shapeOf(learner)
   const classified = classify({ error: learner.error, phonemes: learner.phonemes, original, syllables })
   const base = { message: messageOf(classified, respelled), say: speakable(token) }
   if (classified.kind === "unheard") return { parts: [{ text: word, weak: false }], phonetic: false, ...base }

@@ -112,7 +112,7 @@ export function retimeCaptions(
     if (deltaMs !== 0) moves.push({ index: i, deltaMs, from: s.startTime, to: retimed[i].startTime, text: s.text })
   }
 
-  for (const [i, s] of retimed.entries()) {
+  for (const i of retimed.keys()) {
     const duration = (ends[i] - starts[i]) * 1000
     if (duration <= 0) warnings.push(`line ${i + 1} has no duration after retiming`)
     const last = rebased[i]?.at(-1)
