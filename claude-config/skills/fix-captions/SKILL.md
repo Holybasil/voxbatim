@@ -1,6 +1,6 @@
 ---
 name: fix-captions
-description: Find and correct words whisper misheard in an episode's captions. Runs scripts/caption-check.ts, which compares the captions with YouTube's and Apple Podcasts' own speech recognition and has Claude read each line beside its Chinese translation, then applies Claude's proposals in one retext.ts --batch run without asking the user. New episodes are corrected by scripts/add-episode.ts; use this on an episode that is already live, or when asked to "fix captions".
+description: Find and correct words whisper misheard in an episode's captions. Runs scripts/caption-check.ts, which compares the captions with YouTube's and Apple Podcasts' own speech recognition and has Claude read each line beside its translation into the learner's language, then applies Claude's proposals in one retext.ts --batch run without asking the user. New episodes are corrected by scripts/add-episode.ts; use this on an episode that is already live, or when asked to "fix captions".
 ---
 
 # Fix misheard captions
@@ -8,7 +8,7 @@ description: Find and correct words whisper misheard in an episode's captions. R
 The user is learning English with this app. **They cannot tell close words apart by ear, and must
 never be asked to.** What decides a correction is evidence that does not come from whisper:
 YouTube's and Apple's own speech recognition of the same episode, and Claude's reading of the line in
-context beside its Chinese translation.
+context beside its translation, when it has one.
 
 **The user is not asked about corrections at all.** So `ask` lines are applied with Claude's proposal like `auto`
 lines, and the report lists them separately so they can be reviewed afterwards.
@@ -17,6 +17,11 @@ Read `.claude/rules/pipeline.md` and `.claude/rules/data-contracts.md` first; ru
 load them. Run everything from the repository root. `REPORT` below is
 `routine/captions/$(date +%F)-<slug>.md` (`library` in place of the slug for a run over every
 episode), and `<scratch>` is the scratchpad directory.
+
+**The translation file** below is `public/podcast-folder/<slug>/index.<language>.json`, where `<language>` is the
+`language` in `shared/settings.json`: read it there before you start. `zh` in the scripts' output and field names means
+the translation in that language, whatever it is. When the language is English (`en`, `en-GB`) there is no such file:
+skip every step about translations.
 
 ## 1. Start the report
 
@@ -66,7 +71,7 @@ node --env-file=.env.local scripts/retext.ts <slug> --batch <scratch>/<slug>.bat
 - `✗ refused`: retext cannot express it (the text is no longer unique, or the line moved). It goes in
   the report beside the `manual` lines.
 
-Then the same command with `--apply`. It writes `index.csv`, `index.zh.json` and `index.words.json`
+Then the same command with `--apply`. It writes `index.csv`, the translation file and `index.words.json`
 once and prints what has to run next.
 
 ## 4. Repair what the corrections dropped, once
@@ -135,7 +140,7 @@ git cat-file -e HEAD:public/podcast-folder/<slug>/index.csv
 ```
 
 - **It exists:** the episode is in production. Commit only that episode's `index.csv`,
-  `index.zh.json` and `index.words.json`, as `fix(captions): <n> words whisper misheard in <name>`,
+  translation file and `index.words.json`, as `fix(captions): <n> words whisper misheard in <name>`,
   and push without asking: Vercel deploys the push.
 - **It does not:** it is tonight's new episode, still waiting for its own commit. Ask nothing; the
   report says the corrections are local and go in with the episode.

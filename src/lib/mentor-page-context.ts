@@ -1,4 +1,5 @@
 import { isRecord } from "../../shared/guards.ts"
+import { promptText } from "../../shared/language.ts"
 import type { ExpressionLink } from "./expression-links"
 import type { ListPage } from "./mentor-list-page"
 import { type ListReading, type ListView, MAX_LIST_KEYS, isListName } from "./mentor-list-view"
@@ -671,8 +672,8 @@ export const pageSummary = (content: PageContent) => {
 const questionType = (card: ReviewOnScreen) => {
   if (card.type === "cloze") return "fill in the blanks"
   return card.expression === null
-    ? "say in Chinese what the hidden part means here"
-    : "say in Chinese what the marked expression means here"
+    ? promptText("say in {{language}} what the hidden part means here")
+    : promptText("say in {{language}} what the marked expression means here")
 }
 
 const reviewData = (card: ReviewOnScreen | null) => {

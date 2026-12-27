@@ -62,7 +62,7 @@ Measured on one hour-long interview, against YouTube's `en-orig` as well:
   from the host there, and Apple and YouTube both had it. A missing caption line is not inserted,
   so report it and stop there. `caption-check.ts` lists these as `onlyApple`.
 - Corrections still go through `scripts/retext.ts` and its dry run, and a corrected line's translation
-  is moved unless `--drop-translation` is passed. When the old Chinese followed the misheard word, pass
+  is moved unless `--drop-translation` is passed. When the old translation followed the misheard word, pass
   it and run `scripts/translate.ts` afterwards.
 - The user is learning English with this app. Settle a disagreement from Apple, YouTube, the
   translation and the context; never ask them to tell words apart by ear.

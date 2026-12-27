@@ -29,4 +29,13 @@ describe("repository config", () => {
   it("pins pnpm as the package manager", () => {
     assert.match(JSON.parse(read("package.json")).packageManager ?? "", /^pnpm@/)
   })
+
+  it("has its own skills and the evening prompt follow the configured language, never name Chinese", () => {
+    // Listed by name: context.md and any added skill are the reader's own words, and may say Chinese.
+    const skills = ["add-episode", "apple-transcript", "fix-captions"].map(
+      name => `claude-config/skills/${name}/SKILL.md`,
+    )
+    for (const file of [...skills, ".claude/routine/local-task-prompt.md"])
+      assert.doesNotMatch(read(file), /index\.zh\b|chinese/i, file)
+  })
 })

@@ -7,6 +7,8 @@ description: Add a new episode to this podcast reader from an Apple Podcasts epi
 
 Read `.claude/rules/pipeline.md` and `.claude/rules/data-contracts.md` first. They load only when a session reads a file under `scripts/` or `public/podcast-folder/`, and running a script does not count.
 
+**The translation file** below is `public/podcast-folder/<slug>/index.<language>.json`, where `<language>` is the `language` in `shared/settings.json`: read it there. When that is English (`en`, `en-GB`) there is no such file and nothing is translated.
+
 ## 1. Two ways in
 
 **Asked in a session to add an episode, add it in that session:**
@@ -27,7 +29,7 @@ The link must carry `?i=<trackId>`; without it the link is the show, not an epis
 
 Running it again with the slug resumes it. **A resume means whatever it handed back has been dealt with**: steps waiting on a judgement are marked resolved, failed steps run again, and the tests run again before the commit. The one exception is a decode that ran away (§3): the script refuses to resume it. It commits only when the tests pass and nothing is waiting; never `git add` or `git commit` its files yourself.
 
-**`read` in the summary** (`read N translation / fragment / seam lines` in `waitingOn`): read `read.md` beside the summary (the summary's `readFile`), which gives each of those lines with two either side, their times and translations, and what Apple and the second whisper pass heard over the line; never scan `index.csv` or the translation file for them, nor grep the transcripts. Where a translation is wrong, change its entry in `index.zh.json` (the key is the English sentence). A line whose reason has `ad-seam` sits beside a seam: see whether ad words are left in the captions or a sentence breaks off, and only record it; never touch the audio. Keep what you found and did, since a resume rewrites `report.md`. Then resume.
+**`read` in the summary** (`read N translation / fragment / seam lines` in `waitingOn`): read `read.md` beside the summary (the summary's `readFile`), which gives each of those lines with two either side, their times and translations, and what Apple and the second whisper pass heard over the line; never scan `index.csv` or the translation file for them, nor grep the transcripts. Where a translation is wrong, change its entry in the translation file (the key is the English sentence). A line whose reason has `ad-seam` sits beside a seam: see whether ad words are left in the captions or a sentence breaks off, and only record it; never touch the audio. Keep what you found and did, since a resume rewrites `report.md`. Then resume.
 
 ## 3. `stoppedAt`
 
@@ -89,7 +91,7 @@ The duration only raised the suspicion. What decides is our own captions: the wh
 
 Get involved before you stop: find why it stopped, fix it when the fix is yours to make, and otherwise hand over the cause with options.
 
-- **What you may read for it**: the log of every step the summary names (`stoppedAt`, `waitingOn`, a step's `notes`), with `grep -E` or `tail -n 30`; this episode's `index.csv`, `index.zh.json` and `routine/runs/<slug>/state.json` (a step marked `done` there may have failed underneath); `index.apple.ttml` and `index.whisper-words.json` by `grep -o -E`; `hear.ts` and `apple-transcript.ts`. Never a script's source.
+- **What you may read for it**: the log of every step the summary names (`stoppedAt`, `waitingOn`, a step's `notes`), with `grep -E` or `tail -n 30`; this episode's `index.csv`, translation file and `routine/runs/<slug>/state.json` (a step marked `done` there may have failed underneath); `index.apple.ttml` and `index.whisper-words.json` by `grep -o -E`; `hear.ts` and `apple-transcript.ts`. Never a script's source.
 - **What you may fix yourself**: resume once; retry a network step once; the caption commands of §4; the ad check of §3a. Write in the report what went wrong, the root cause and what you did.
 - **What is never done in the evening routine**: git, a change to code or config, commit signing, a push, deleting an episode. Each becomes an option in the reminder.
 - **The reminder**: the step; the root cause, or what you checked and why it is still unknown; what you tried; the options, as many as there really are (one is fine), each saying what the user does and what happens, never needing an ear to tell words apart; your recommendation marked. The notification carries the root cause in one line.
