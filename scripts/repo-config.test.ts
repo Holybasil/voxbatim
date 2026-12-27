@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { describe, it } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -28,5 +28,13 @@ describe("repository config", () => {
 
   it("pins pnpm as the package manager", () => {
     assert.match(JSON.parse(read("package.json")).packageManager ?? "", /^pnpm@/)
+  })
+
+  it("has the skills and the evening prompt follow the configured language, never name Chinese", () => {
+    const skills = readdirSync(join(root, "claude-config/skills")).map(name => `claude-config/skills/${name}/SKILL.md`)
+    const routine = readdirSync(join(root, ".claude/routine"))
+      .filter(name => name.endsWith(".md"))
+      .map(name => `.claude/routine/${name}`)
+    for (const file of [...skills, ...routine]) assert.doesNotMatch(read(file), /index\.zh\b|chinese/i, file)
   })
 })
