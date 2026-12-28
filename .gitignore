@@ -10,6 +10,8 @@
 /.next/
 /out/
 .turbo
+# written by every `next dev` since 16.5 (experimental.agentUpgrade)
+/AGENTS.md
 
 # production
 /build
